@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>题库与导题预检 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="../css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container">
+    <div class="page-head"><h1>题库与导题预检</h1><p>浏览公开题目，检查待导入的题库文件。</p></div>
+    <div id="admin-tabs"></div>
+    <section class="card">
+      <h2>检查导入文件</h2>
+      <ul class="import-rules small muted">
+        <li><strong>文件格式</strong>：Excel（.xlsx）、CSV、TXT 或 JSON；Excel 用第一行作表头，一行一道题。</li>
+        <li><strong>必填六列</strong>：外部题号、题型、题干、答案、主考点、解析。</li>
+        <li><strong>可选五列</strong>：选项A、选项B、选项C、选项D、选项E。文件里有这几列时，答案只能是其中已填写的选项。</li>
+        <li><strong>答案怎么填</strong>：单项选择题写一个字母，如 <code>B</code>；多项选择题写 <code>A,B</code> 或 <code>AB</code>；判断题写 <code>正确</code> 或 <code>错误</code>。</li>
+      </ul>
+      <label class="field"><span class="label">选择题库文件</span><input type="file" id="question-file" accept=".xlsx,.csv,.txt,.json" /></label>
+      <div class="row"><button class="btn primary" id="preview-btn" disabled>开始预检</button><button class="btn" id="clear-preview" disabled>清空预检</button></div>
+      <p class="inline-status muted" id="import-status" role="status"></p>
+      <div id="preview-result" hidden>
+        <div class="divider"></div>
+        <h3>预检结果</h3>
+        <table><thead><tr><th>记录</th><th>外部题号</th><th>题干</th><th>问题</th><th>结果</th></tr></thead><tbody id="preview-body"></tbody></table>
+      </div>
+    </section>
+    <section class="card">
+      <div class="spread"><h2>公开题库</h2><label class="field"><span class="label">筛选模块</span><select id="bank-module"></select></label></div>
+      <p class="small muted" id="bank-status" role="status"></p>
+      <table class="q-table"><colgroup><col class="c-no"><col><col class="c-point"><col class="c-src"></colgroup><thead><tr><th>题号</th><th>题干</th><th>主考点</th><th>来源</th></tr></thead><tbody id="question-body"></tbody></table>
+      <div class="row" id="bank-pager" hidden>
+        <button class="btn sm" type="button" id="bank-prev">上一页</button>
+        <span class="small muted" id="bank-page-info"></span>
+        <button class="btn sm" type="button" id="bank-next">下一页</button>
+      </div>
+    </section>
+  </main>
+  <div id="site-footer"></div>
+  <script src="../js/session-boot.js"></script>
+  <script src="../data/catalog.js"></script>
+  <script src="../data/demo.js"></script>
+  <script src="../js/core.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/admin-tabs.js"></script>
+  <script src="../js/import-table.js"></script>
+  <script>
+    (function () {
+      const d = window.APP_DATA, api = window.PlatformAPI, esc = window.AICore.escapeHtml;
+      const get = id => document.getElementById(id);
+      const picker = get('bank-module'), file = get('question-file'), status = get('import-status');
+      const previewButton = get('preview-btn'), clear = get('clear-preview');
+      let rows = null, readJob = 0, bankJob = 0;
+      const PAGE = 100;
+      let bankOffset = 0;
+      const pager = get('bank-pager'), prev = get('bank-prev'), next = get('bank-next'), pageInfo = get('bank-page-info');
+      picker.replaceChildren(new Option('全部模块', ''), ...d.modules.map(m => new Option(m.name, m.id)));
+      async function loadBank(offset = 0) {
+        const job = ++bankJob;
+        bankOffset = Math.max(0, offset);
+        get('bank-status').textContent = '正在读取题库…';
+        get('question-body').replaceChildren();
+        pager.hidden = true;
+        try {
+          const page = await api.getQuestionPage({ moduleId: picker.value, limit: PAGE, offset: bankOffset });
+          if (job !== bankJob) return;
+          const questions = page.questions;
+          const total = page.total;
+          const pages = Math.max(1, Math.ceil(total / PAGE));
+          const current = Math.min(pages, Math.floor(bankOffset / PAGE) + 1);
+          get('bank-status').textContent = total
+            ? '共 ' + total + ' 道公开题 · 第 ' + current + ' / ' + pages + ' 页 · 本页 ' + questions.length + ' 道'
+            : '该模块暂无公开题。';
+          get('question-body').innerHTML = questions.map(q => '<tr><td>' + esc(q.id) + '</td><td>' + esc(q.stem)
+            + '</td><td>' + esc(d.pointById(q.pointId)?.title || q.pointId) + '</td><td>' + esc(q.source || '—') + '</td></tr>').join('');
+          pager.hidden = total <= PAGE;
+          pageInfo.textContent = '第 ' + current + ' / ' + pages + ' 页';
+          prev.disabled = bankOffset === 0;
+          next.disabled = bankOffset + PAGE >= total;
+        } catch (e) { if (job === bankJob) get('bank-status').textContent = '题库读取失败：' + e.message; }
+      }
+      picker.onchange = () => loadBank(0);
+      prev.onclick = () => loadBank(Math.max(0, bankOffset - PAGE));
+      next.onclick = () => loadBank(bankOffset + PAGE);
+      loadBank(0);
+      clear.onclick = () => {
+        ++readJob;
+        file.value = '';
+        rows = null;
+        previewButton.disabled = clear.disabled = true;
+        status.textContent = '';
+        get('preview-result').hidden = true;
+        get('preview-body').replaceChildren();
+      };
+      file.onchange = async () => {
+        const job = ++readJob;
+        rows = null;
+        previewButton.disabled = true;
+        clear.disabled = !file.files.length;
+        get('preview-result').hidden = true;
+        if (!file.files.length) { status.textContent = ''; return; }
+        try {
+          const chosen = file.files[0];
+          let parsed;
+          if (/\.xlsx$/i.test(chosen.name)) {
+            status.textContent = '正在读取 Excel…';
+            const base64 = await window.PlatformImport.readXlsx(chosen);
+            const result = await api.importXlsxRows(base64);
+            parsed = result.rows;
+          } else {
+            parsed = window.PlatformImport.parse(await chosen.text(), {
+              required: ['外部题号', '题型', '题干', '答案', '主考点', '解析'],
+              optional: ['选项A', '选项B', '选项C', '选项D', '选项E']
+            });
+          }
+          if (job !== readJob) return;
+          rows = parsed;
+          status.textContent = '已读取 ' + rows.length + ' 条记录。';
+          previewButton.disabled = false;
+        } catch (e) { if (job === readJob) status.textContent = e.message; }
+      };
+      previewButton.onclick = async () => {
+        if (!rows) return;
+        const job = readJob;
+        previewButton.disabled = true;
+        status.textContent = '正在预检…';
+        try {
+          const r = await api.importPreview(rows);
+          if (job !== readJob) return;
+          get('preview-body').innerHTML = r.items.map(it => '<tr><td>' + (it.line - 1) + '</td><td>' + esc(it.external)
+            + '</td><td>' + esc(it.stem || rows[it.line - 2]?.['题干']) + '</td><td>' + esc(it.problems.join('；') || '—')
+            + '</td><td>' + esc(it.status) + '</td></tr>').join('');
+          get('preview-result').hidden = false;
+          status.textContent = '预检完成：' + r.items.filter(i => i.status === '通过').length + ' 条通过，' + r.errors.length + ' 处问题。';
+        } catch (e) { if (job === readJob) status.textContent = '预检失败：' + e.message; }
+        finally { if (job === readJob) previewButton.disabled = false; }
+      };
+    })();
+  </script>
+</body>
+</html>

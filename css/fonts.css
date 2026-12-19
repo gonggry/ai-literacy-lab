@@ -1,0 +1,19 @@
+/* Use locally installed fonts. */
+@font-face {
+  font-family: "Noto Serif SC Web";
+  src: local("Noto Serif SC"), local("Noto Serif CJK SC"),
+       local("Source Han Serif SC"), local("Source Han Serif CN"),
+       local("Songti SC"), local("STSong"),
+       local("SimSun"), local("NSimSun"), local("宋体"), local("思源宋体");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans SC Web";
+  src: local("Noto Sans SC"), local("Noto Sans CJK SC"),
+       local("Source Han Sans SC"), local("Source Han Sans CN"),
+       local("PingFang SC"), local("Microsoft YaHei"), local("微软雅黑"),
+       local("Heiti SC"), local("黑体");
+  font-weight: 400 700;
+  font-display: swap;
+}

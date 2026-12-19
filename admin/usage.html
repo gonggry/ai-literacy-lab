@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>账号使用情况 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="../css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container">
+    <div class="page-head"><h1>账号使用情况</h1><p>按账号顺序列出全部账号，查看活跃情况、练习和模考次数。</p></div>
+    <div id="admin-tabs"></div>
+    <section class="card">
+      <div class="spread">
+        <h2>活跃概况</h2>
+        <div class="row">
+          <div class="scope-switch" id="usage-scope" role="group" aria-label="数据范围" hidden>
+            <button class="btn sm" type="button" data-scope="college" aria-pressed="true">本学院</button>
+            <button class="btn sm" type="button" data-scope="all" aria-pressed="false">全校（只读）</button>
+          </div>
+          <button class="btn sm" type="button" id="refresh-usage">刷新</button>
+        </div>
+      </div>
+      <div class="metric-grid" id="usage-metrics"></div>
+      <p class="inline-status muted" id="usage-status" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>账号明细</h2>
+      <div class="table-wrap">
+        <table class="usage-table">
+          <colgroup>
+            <col class="usage-rank"><col class="usage-id"><col class="usage-name"><col class="usage-role role-col">
+            <col class="usage-total"><col class="usage-week"><col class="usage-recent"><col class="usage-count"><col class="usage-count">
+          </colgroup>
+          <thead>
+            <tr><th class="num">序号</th><th>账号</th><th>姓名</th><th class="role-col">身份</th><th class="num">累计时长</th><th class="num">近 7 日</th><th>最近活跃</th><th class="num">练习</th><th class="num">模考</th></tr>
+          </thead>
+          <tbody id="usage-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <div id="site-footer"></div>
+  <script src="../js/session-boot.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/admin-tabs.js"></script>
+  <script>
+    (function () {
+      const api = window.PlatformAPI;
+      const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const body = document.getElementById('usage-body');
+      const status = document.getElementById('usage-status');
+      const viewer = api.currentUser() || {};
+      const isAdmin = viewer.role === 'admin';
+      const head = document.querySelector('main > .page-head');
+      document.body.classList.toggle('teacher-usage', !isAdmin);
+      head.querySelector('h1').textContent = isAdmin ? '账号使用情况' : '学生使用情况';
+      const setHead = (scope) => {
+        head.querySelector('p').textContent = isAdmin
+          ? '按账号顺序列出学生与教师，查看活跃情况、练习和模考次数。'
+          : (scope === 'all'
+            ? '当前为全校视图（只读），可查看各学院学生的学习记录与进度；操作仍限本学院。'
+            : '默认只显示本学院学生，查看活跃情况、练习和模考次数；需要跨院对照时切换到“全校（只读）”。');
+      };
+      /* 学院范围：教师默认本学院，可切到全校只读；超管始终全校，不显示开关。 */
+      let scope = 'college';
+      const scopeBox = document.getElementById('usage-scope');
+      if (!isAdmin) scopeBox.hidden = false;
+      setHead(scope);
+
+      const clock = (sec) => {
+        const s = Math.max(0, Math.round(Number(sec) || 0));
+        if (!s) return '—';
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+        return h ? `${h} 小时 ${m} 分` : `${m} 分`;
+      };
+      const rel = (iso) => {
+        if (!iso) return '从未';
+        const diff = Date.now() - new Date(iso).getTime();
+        if (diff < 60000) return '刚刚';
+        if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+        if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+        return new Date(iso).toLocaleDateString('zh-CN');
+      };
+
+      async function load() {
+        status.textContent = '正在读取…';
+        try {
+          const r = await api.getUsage(scope);
+          /* 后端已按身份与范围过滤：教师默认只回本学院学生，全校模式回全校学生；这里只兜底排除超管。 */
+          /* 排序与后端一致：教师端按时长倒序看活跃度；超管端教师置顶，其余按学号升序（对应下发名单表）。 */
+          const rank = (x) => (x.role === 'teacher' ? 0 : 1);
+          const byId = (a, b) => String(a.userId).localeCompare(String(b.userId), 'zh-CN', { numeric: true });
+          const items = (r.items || [])
+            .filter((x) => x.role !== 'admin')
+            .sort(isAdmin
+              ? (a, b) => rank(a) - rank(b) || byId(a, b)
+              : (a, b) => (Number(b.totalSeconds) || 0) - (Number(a.totalSeconds) || 0) || byId(a, b));
+          const active = items.filter((x) => x.totalSeconds > 0);
+          const totalSeconds = items.reduce((sum, x) => sum + x.totalSeconds, 0);
+          const scopeNote = isAdmin ? '' : (scope === 'all' ? '全校学生（只读）' : `本学院学生${r.college ? ' · ' + r.college : ''}`);
+          document.getElementById('usage-metrics').innerHTML = [
+            [isAdmin ? '账号数' : '学生数', items.length, isAdmin ? '学生与教师，不含超管' : (scopeNote || '仅学生')],
+            ['有使用记录', active.length, '累计时长大于 0'],
+            ['总使用时长', clock(totalSeconds), isAdmin ? '学生与教师累加' : '学生累加'],
+            ['人均时长', clock(items.length ? totalSeconds / items.length : 0), isAdmin ? '按账号平均' : '按学生平均']
+          ].map(([name, value, note]) =>
+            `<div class="metric"><div class="value">${esc(value)}</div><div class="name">${esc(name)}</div><div class="small muted">${esc(note)}</div></div>`).join('');
+
+          body.innerHTML = items.length ? items.map((x, i) => `<tr>
+            <td class="num">${i + 1}</td>
+            <td>${esc(x.userId)}</td>
+            <td>${esc(x.name)}${scope === 'all' && x.college ? `<div class="small muted">${esc(x.college)}</div>` : ''}</td>
+            <td class="role-col">${x.role === 'teacher' ? '教师' : '学生'}</td>
+            <td class="num">${clock(x.totalSeconds)}</td>
+            <td class="num">${clock(x.weekSeconds)}</td>
+            <td>${rel(x.lastSeen)}</td>
+            <td class="num">${x.practiceCount}</td>
+            <td class="num">${x.mockCount + x.examCount}</td>
+          </tr>`).join('') : `<tr><td colspan="${isAdmin ? 9 : 8}" class="muted">${scope === 'all' ? '暂无数据。' : '本学院暂无学生使用记录。账号登录后产生使用时长即会出现在这里。'}</td></tr>`;
+          status.textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN') + (scope === 'all' ? ' · 全校只读视图' : '');
+        } catch (e) {
+          status.textContent = '读取失败：' + e.message;
+        }
+      }
+
+      if (!isAdmin) {
+        scopeBox.addEventListener('click', (event) => {
+          const button = event.target.closest('[data-scope]');
+          if (!button || button.dataset.scope === scope) return;
+          scope = button.dataset.scope;
+          scopeBox.querySelectorAll('[data-scope]').forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.scope === scope));
+          });
+          setHead(scope);
+          load();
+        });
+      }
+
+      document.getElementById('refresh-usage').onclick = load;
+      load();
+    })();
+  </script>
+</body>
+</html>

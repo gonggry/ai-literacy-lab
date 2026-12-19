@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>教师工作台 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="../css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container teacher-home">
+    <div class="page-head"><h1>教师工作台</h1><p>查看账号使用情况、组织统一模考、核对模考成绩。</p></div>
+    <div id="admin-tabs"></div>
+    <section class="task-grid teacher-tools" aria-label="教学管理">
+        <a class="step-card" href="usage.html">
+          <span class="step">01 使用情况</span>
+          <h3>账号使用情况</h3>
+          <p>查看账号的使用时长、最近活跃时间和答题次数。</p>
+          <span class="foot"><strong>查看使用明细</strong><span aria-hidden="true">→</span></span>
+        </a>
+        <a class="step-card" href="sessions.html">
+          <span class="step">02 统一模考</span>
+          <h3>组织统一模考</h3>
+          <p>勾选应考学生、选择试卷与开考时间，发布场次并监控入场与交卷。</p>
+          <span class="foot"><strong>管理考试场次</strong><span aria-hidden="true">→</span></span>
+        </a>
+        <a class="step-card" href="reports.html">
+          <span class="step">03 模考成绩</span>
+          <h3>模考成绩</h3>
+          <p>查看班级成绩、单题答对率，按需下载报表归档。</p>
+          <span class="foot"><strong>查看成绩与报表</strong><span aria-hidden="true">→</span></span>
+        </a>
+    </section>
+    <section class="card" id="admin-extra" hidden>
+      <div class="spread"><h2>系统管理</h2><span class="status draft">仅超级管理员</span></div>
+      <ul class="task-list">
+        <li><a href="accounts.html"><strong>账号与安全</strong><span>查看全部账号登录状态，重置密码、强制下线、锁定或停用。</span></a></li>
+        <li><a href="content.html"><strong>学习内容</strong><span>查看大纲、学习单元和考点。</span></a></li>
+        <li><a href="questions.html"><strong>题库与导题预检</strong><span>浏览题库，检查待导入文件。</span></a></li>
+        <li><a href="paper.html"><strong>试卷校验</strong><span>核对题型、题量和七模块分值。</span></a></li>
+        <li><a href="backups.html"><strong>数据快照</strong><span>查看每日自动备份，发版或改数据前手动留一份。</span></a></li>
+      </ul>
+    </section>
+    <script>
+      /* 仅超管账号渲染系统管理区；教师端不产生该节点 */
+      try {
+        const u = JSON.parse(sessionStorage.getItem('ai-platform-user') || 'null');
+        if (u && u.role === 'admin') document.getElementById('admin-extra').hidden = false;
+      } catch { /* 未登录时保持隐藏 */ }
+    </script>
+  </main>
+  <div id="site-footer"></div>
+  <script src="../js/session-boot.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/admin-tabs.js"></script>
+</body>
+</html>

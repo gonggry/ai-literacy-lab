@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>模考成绩 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="../css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container">
+    <div class="page-head"><h1>模考成绩</h1><p>选择场次，查看班级成绩和各题作答情况。</p></div>
+    <div id="admin-tabs"></div>
+    <section class="card">
+      <div class="report-form">
+        <label class="field"><span class="label">选择场次</span><select id="report-picker"><option value="">正在读取场次…</option></select></label>
+        <div class="scope-switch" id="report-scope" role="group" aria-label="数据范围" hidden>
+          <button class="btn sm" type="button" data-scope="college" aria-pressed="true">本学院</button>
+          <button class="btn sm" type="button" data-scope="all" aria-pressed="false">全校（只读）</button>
+        </div>
+        <button class="btn primary" type="button" id="download-btn" disabled>导出成绩单</button>
+      </div>
+      <div class="row report-toolbar">
+        <button class="btn" id="download-items" type="button" disabled>导出逐题分析</button>
+        <span class="small muted">导出前可选择字段，下载 Excel 工作簿（.xlsx）。</span>
+        <a class="small muted report-jump" id="monitor-link" href="sessions.html">场次监控 →</a>
+      </div>
+      <p class="inline-status muted" id="report-status" role="status"></p>
+    </section>
+    <div id="report-output" hidden>
+      <section class="card">
+        <h2>场次概况</h2>
+        <div class="metric-grid" id="report-counts"></div>
+      </section>
+      <section class="card">
+        <h2>班级成绩</h2>
+        <div class="metric-grid" id="report-scores"></div>
+      </section>
+      <details class="card">
+        <summary><strong>单题诊断</strong></summary>
+        <p class="small muted">未答按已入场人数计算。答对率按已答人数计算。</p>
+        <div class="table-wrap" role="region" aria-label="各题作答统计" tabindex="0"><table>
+          <thead><tr><th>题目</th><th class="num">已答</th><th class="num">答对</th><th class="num">未答</th><th class="num">答对率</th></tr></thead>
+          <tbody id="report-items"></tbody>
+        </table></div>
+      </details>
+      <details class="card" id="review-section" hidden>
+        <summary><strong>本场成绩申诉 · 单份答卷</strong></summary>
+        <div id="report-appeals"></div>
+      </details>
+      <details class="card" id="session-regrade" hidden>
+        <summary><strong>更正标准答案 · 全场重评</strong></summary>
+        <p class="small muted">题目标准答案有误时使用。重评保留学生原作答，并重新计算本场已交卷答卷的成绩。</p>
+        <p class="inline-status" id="regrade-status" role="status"></p>
+        <form id="regrade-form" class="regrade-form" hidden>
+          <label class="field"><span class="label">选择题目</span><select id="regrade-question" required></select></label>
+          <fieldset id="regrade-picker" hidden>
+            <legend>选择新标准答案</legend>
+            <p id="regrade-stem"></p>
+            <p class="small muted" id="regrade-before"></p>
+            <div id="regrade-options" class="regrade-options"></div>
+          </fieldset>
+          <label class="field"><span class="label">更正说明（作为学生看到的本题解析）</span><textarea id="regrade-explanation" rows="3" maxlength="500" required></textarea></label>
+          <div class="notice" id="regrade-preview-summary" role="status" hidden></div>
+          <div class="row"><button class="btn" id="regrade-preview-btn" type="submit" disabled>预览影响</button><button class="btn danger" id="regrade-apply-btn" type="button" disabled>确认全场重评</button></div>
+        </form>
+        <div class="regrade-log" id="regrade-log"></div>
+      </details>
+    </div>
+    <dialog id="appeal-review-dialog" aria-labelledby="review-appeal-title">
+      <form id="appeal-review-form">
+        <h2 id="review-appeal-title">复核单份答卷</h2>
+        <p id="review-appeal-question"></p>
+        <ul id="review-appeal-options"></ul>
+        <p class="small muted" id="review-appeal-context"></p>
+        <label class="field"><span class="label">处理结果</span><select id="appeal-decision"><option>维持</option><option>更正</option></select></label>
+        <label class="field" id="appeal-correction" hidden><span class="label">更正该学生的作答（如 A B，留空表示未答）</span><input id="appeal-new-answer" maxlength="20" /></label>
+        <label class="field"><span class="label">处理理由</span><textarea id="appeal-decision-reason" maxlength="500" rows="3" required></textarea></label>
+        <p class="inline-status" id="appeal-review-status" role="status"></p>
+        <div class="row"><button type="submit" class="btn primary" id="appeal-review-submit">确认处理</button>
+          <button type="button" class="btn" id="appeal-review-close">关闭</button></div>
+      </form>
+    </dialog>
+    <dialog id="export-dialog" aria-labelledby="export-title">
+      <form id="export-form">
+        <h2 id="export-title"></h2>
+        <p class="small muted">勾选要导出的列，下载 Excel 工作簿（.xlsx）。</p>
+        <div class="row report-export-tools">
+          <button class="btn sm" type="button" id="export-select-all">全选</button>
+          <button class="btn sm" type="button" id="export-select-none">清空</button>
+          <button class="btn sm" type="button" id="export-reset">恢复默认</button>
+        </div>
+        <fieldset class="report-export-fields">
+          <legend>导出字段</legend>
+          <div id="export-fields" class="report-export-grid"></div>
+        </fieldset>
+        <label class="report-export-summary" id="export-summary-label" hidden><input type="checkbox" id="export-summary" /> 附上模块汇总</label>
+        <p id="export-field-error" class="inline-status" role="status"></p>
+        <div class="row">
+          <button class="btn primary" type="submit">下载 Excel</button>
+          <button class="btn" type="button" id="export-cancel">取消</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <div id="site-footer"></div>
+  <script src="../js/session-boot.js"></script>
+  <script src="../js/core.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/admin-tabs.js"></script>
+  <script src="../js/xlsx-export.js"></script>
+  <script src="../js/report-admin.js"></script>
+</body>
+</html>

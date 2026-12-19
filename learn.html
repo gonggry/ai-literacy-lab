@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>学习模块 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="css/site.css" />
+  <link rel="stylesheet" href="css/knowledge.css" />
+  <script src="js/content-shield.js"></script>
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="knowledge-page">
+    <header class="scope-header">
+      <p>人工智能通识素养</p>
+      <h1>学习模块</h1>
+      <nav class="scope-jumps" aria-label="学习目录快捷入口">
+        <a href="#course-outline">按考点学习</a>
+        <a href="#resources">找课程与资料</a>
+      </nav>
+    </header>
+    <div class="scope-body">
+      <h2 class="knowledge-tab">学习目录</h2>
+      <div id="knowledge-groups"></div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="js/session-boot.js"></script>
+  <script src="js/core.js"></script>
+  <script src="data/catalog.js"></script>
+  <script src="data/resources.js"></script>
+  <script src="data/syllabus.js"></script>
+  <script src="data/demo.js"></script>
+  <script src="data/paper.js"></script>
+  <script src="data/learning.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script>
+    (function () {
+      const d = window.APP_DATA;
+      const esc = window.AICore.escapeHtml;
+      const box = document.getElementById('knowledge-groups');
+      const typeNames = { single: '单项选择题', multiple: '多项选择题', judgment: '判断题', case: '案例分析题' };
+      const typeScores = { single: '40 分 · 40 小题', multiple: '30 分 · 15 小题', judgment: '20 分 · 20 小题', case: '60 分 · 12 组案例' };
+      const resources = d.courseResources;
+      const docs = d.authorities;
+
+      function row(text, id) {
+        return linkRow(text, 'learn-detail.html?id=' + encodeURIComponent(id));
+      }
+
+      function linkRow(text, href, external = false) {
+        return `<a class="module-row" href="${esc(href)}"${external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(text)}</a>`;
+      }
+
+      function group(title, count, body, { id = '', open = false } = {}) {
+        return `<details class="knowledge-group"${id ? ` id="${id}"` : ''}${open ? ' open' : ''}>
+          <summary>${esc(title)}<span class="count">${esc(count)}</span></summary>
+          <div class="group-body">${body}</div>
+        </details>`;
+      }
+
+      function column(id, title, count, body, open = false) {
+        return `<details class="sub-group" id="${id}"${open ? ' open' : ''}>
+          <summary>${esc(title)}<span class="count">${esc(count)}</span></summary>
+          ${body}
+        </details>`;
+      }
+
+      const modulesHtml = d.modules.map((module, i) =>
+        row(`${i + 1}. ${module.name}`, module.id)).join('');
+      const typesHtml = Object.keys(typeNames).map((type) =>
+        row(`${typeNames[type]} · ${typeScores[type]}`, type)).join('');
+
+      const drillsHtml = Object.entries(typeNames).map(([type, name]) =>
+        linkRow(name, 'practice.html?type=' + type)).join('');
+
+      const docsHtml = docs.map((doc) => linkRow(doc.name, doc.url, true)).join('');
+
+      const toolsHtml = [
+        linkRow('学习进度', 'index.html#learning-progress'),
+        linkRow('错题本与错题专项练习', 'practice.html?mode=wrong'),
+        linkRow('做题记录', 'practice.html?mode=history'),
+        linkRow('个人整卷模考', 'exam.html?mode=mock'),
+        linkRow('2026 统测演示样卷', 'exam.html?mode=mock&paper=sample26'),
+        linkRow('成绩记录', 'result.html')
+      ].join('');
+
+      const filtersHtml = `
+        <div class="resource-filters">
+          <label>知识模块
+            <select id="resource-module">
+              <option value="">全部模块</option>
+              ${d.modules.map((module) => `<option value="${module.id}">${esc(module.name)}</option>`).join('')}
+            </select>
+          </label>
+          <label>资源类型
+            <select id="resource-format">
+              <option value="">全部类型</option>
+              ${Object.entries(d.resourceFormats).map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <p class="resource-count" id="resource-count" role="status"></p>
+        <ul class="resource-list" id="resource-list"></ul>
+        <button class="btn resource-more" id="resource-more" type="button" hidden></button>`;
+
+      const resourceColumns = [
+        column('course-resources', '课程与资料', resources.length + ' 项', filtersHtml, true),
+        column('study-drills', '按题型练习', '4 类', drillsHtml),
+        column('authority-documents', '权威文件', docs.length + ' 份', docsHtml),
+        column('study-tools', '学习工具', '6 项', toolsHtml)
+      ];
+
+      box.innerHTML = group('课程大纲', d.modules.length + ' 个模块', modulesHtml, { id: 'course-outline' })
+        + group('命题范围', '题型与分值', typesHtml)
+        + group('学习资源', resourceColumns.length + ' 类资源', resourceColumns.join(''), { id: 'resources' });
+
+      const moduleFilter = document.getElementById('resource-module');
+      const formatFilter = document.getElementById('resource-format');
+      const list = document.getElementById('resource-list');
+      const count = document.getElementById('resource-count');
+      const more = document.getElementById('resource-more');
+      const pageSize = 6;
+      let visible = pageSize;
+
+      function renderResources(focusNext = false) {
+        const module = d.moduleById(moduleFilter.value);
+        const pointIds = new Set(module?.points.map((p) => p.id));
+        const matches = resources.filter((resource) =>
+          (!formatFilter.value || resource.format === formatFilter.value)
+          && (!module || Object.keys(resource.points).some((id) => pointIds.has(id))));
+        const start = focusNext ? visible - pageSize : 0;
+
+        list.innerHTML = matches.slice(0, visible).map((resource) => {
+          const covered = d.modules.filter((item) => item.points.some((p) => Object.hasOwn(resource.points, p.id)));
+          const reading = module
+            ? [...new Set(Object.entries(resource.points).filter(([id]) => pointIds.has(id)).map(([, text]) => text))].join('；')
+            : resource.guide;
+          return `<li class="resource-entry">
+            <div class="resource-meta"><span class="resource-kind">${esc(d.resourceFormats[resource.format])}</span><span>${esc(resource.source)}</span></div>
+            <a class="resource-title" href="${esc(resource.url)}" target="_blank" rel="noopener noreferrer">${esc(resource.title)} <span aria-hidden="true">↗</span></a>
+            <p>${esc(reading)}</p>
+            <p class="resource-access">${esc([module ? '' : covered.map((item) => item.short).join(' / '), resource.access].filter(Boolean).join(' · '))}</p>
+          </li>`;
+        }).join('');
+        const remaining = Math.max(0, matches.length - visible);
+        count.textContent = matches.length
+          ? `共 ${matches.length} 项，已显示 ${Math.min(visible, matches.length)} 项`
+          : '此模块暂未收录该类型的资源。可以切换到全部类型。';
+        more.hidden = remaining === 0;
+        more.textContent = `查看更多（剩余 ${remaining} 项）`;
+        if (focusNext) list.querySelectorAll('.resource-title')[start]?.focus();
+      }
+
+      function applyFilters() {
+        visible = pageSize;
+        const url = new URL(location.href);
+        for (const [key, value] of [['resources', moduleFilter.value], ['format', formatFilter.value]]) {
+          if (value) url.searchParams.set(key, value);
+          else url.searchParams.delete(key);
+        }
+        history.replaceState(null, '', url);
+        renderResources();
+      }
+
+      const params = new URLSearchParams(location.search);
+      if (d.moduleById(params.get('resources'))) moduleFilter.value = params.get('resources');
+      if (Object.hasOwn(d.resourceFormats, params.get('format'))) formatFilter.value = params.get('format');
+      moduleFilter.addEventListener('change', applyFilters);
+      formatFilter.addEventListener('change', applyFilters);
+      more.addEventListener('click', () => {
+        visible += pageSize;
+        renderResources(true);
+      });
+      renderResources();
+
+      const directoryLinks = [...document.querySelectorAll('.scope-jumps a')];
+      const directoryHashes = new Set([...directoryLinks.map((link) => link.hash), '#authority-documents']);
+      function showDirectorySection(hash) {
+        if (!directoryHashes.has(hash)) return;
+        const section = document.getElementById(hash.slice(1));
+        section.closest('.knowledge-group').open = true;
+        section.open = true;
+        requestAnimationFrame(() => section.scrollIntoView());
+      }
+      directoryLinks.forEach((link) => link.addEventListener('click', () => showDirectorySection(link.hash)));
+      window.addEventListener('hashchange', () => showDirectorySection(location.hash));
+      showDirectorySection(location.hash);
+
+      const desktop = matchMedia('(min-width: 769px)');
+      function setLinkTargets() {
+        box.querySelectorAll('a.module-row').forEach((link) => {
+          if (link.origin !== location.origin) return;
+          link.target = desktop.matches ? '_blank' : '_self';
+          link.rel = desktop.matches ? 'noopener' : '';
+        });
+      }
+      setLinkTargets();
+      desktop.addEventListener('change', setLinkTargets);
+      const moduleId = params.get('module');
+      if (d.moduleById(moduleId)) location.replace('learn-detail.html?id=' + encodeURIComponent(moduleId));
+    })();
+  </script>
+</body>
+</html>

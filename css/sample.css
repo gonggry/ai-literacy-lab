@@ -1,0 +1,392 @@
+/* ═══ 演示说明页（sample.html）═════════════════════════════
+   三份省级统测文件的阅读与下载入口。正文排版按公文习惯处理：
+   卷名居中、大题加粗分节、题干编号左挂、选项与题干对齐。
+   依赖 css/site.css 已引入的 fonts.css / tokens.css。 */
+
+/* ─── 顶部横幅 ─────────────────────────────────────────── */
+.sample-hero {
+  position: relative;
+  margin-bottom: 26px;
+  padding: clamp(30px, 4.4vw, 52px) clamp(22px, 3.4vw, 44px);
+  overflow: hidden;
+  border-radius: var(--radius);
+  background:
+    radial-gradient(120% 140% at 88% 0%, rgba(156, 123, 60, .28) 0%, rgba(156, 123, 60, 0) 55%),
+    linear-gradient(135deg, var(--g900) 0%, var(--g800) 52%, #0c4a2f 100%);
+  color: #fff;
+}
+/* 右侧同心弧线作背景纹样，呼应“卷面/印章”意象，不干扰文字 */
+.sample-hero::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -70px;
+  width: 340px;
+  height: 340px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .16);
+  box-shadow:
+    0 0 0 46px rgba(255, 255, 255, .05),
+    0 0 0 92px rgba(255, 255, 255, .035),
+    0 0 0 138px rgba(255, 255, 255, .02);
+  pointer-events: none;
+}
+.sample-hero__inner { position: relative; z-index: 1; max-width: 62ch; }
+.sample-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, .9);
+  font-size: .78rem;
+  letter-spacing: .1em;
+}
+.sample-hero__eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 3px rgba(156, 123, 60, .28);
+}
+.sample-hero__title {
+  margin: 0 0 10px;
+  color: #fff;
+  font-family: var(--serif);
+  font-size: clamp(2.1rem, 4.4vw, 3.1rem);
+  font-weight: 700;
+  letter-spacing: .06em;
+  line-height: 1.2;
+}
+.sample-hero__sub {
+  margin: 0;
+  max-width: 52ch;
+  color: rgba(255, 255, 255, .82);
+  font-size: .95rem;
+  line-height: 1.7;
+}
+/* 两段语义各占一行，避免窄屏把「答案」这类词拆到两行 */
+.sample-hero__sub span { display: block; }
+.sample-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 20px;
+  color: rgba(255, 255, 255, .72);
+  font-size: .8rem;
+  letter-spacing: .04em;
+}
+.sample-hero__meta span { display: inline-flex; align-items: center; gap: 7px; }
+.sample-hero__meta span::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .5);
+}
+
+/* ─── 三份材料卡片 ─────────────────────────────────────── */
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 26px;
+}
+.sample-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(18px, 2.2vw, 24px);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--g700);
+  border-radius: var(--radius);
+  background: var(--card);
+  transition: border-color .16s, box-shadow .16s, transform .16s;
+}
+.sample-card:hover {
+  border-color: var(--line-strong);
+  border-top-color: var(--g800);
+  box-shadow: 0 10px 24px -18px rgba(10, 65, 40, .5);
+  transform: translateY(-2px);
+}
+.sample-card__no {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  color: var(--g100);
+  font-family: var(--mono);
+  font-size: 2.3rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.04em;
+  pointer-events: none;
+  user-select: none;
+}
+.sample-card__kind {
+  position: relative;
+  margin: 0 0 6px;
+  color: var(--faint);
+  font-size: .74rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+}
+.sample-card h2 {
+  position: relative;
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.sample-card__desc {
+  position: relative;
+  flex: 1;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.7;
+}
+/* 按钮一律铺满所在行：主按钮独占一行，PDF / Word 平分第二行，不留右侧空白 */
+.sample-card__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sample-card__actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 38px;
+  padding-inline: 8px;
+  font-size: .8125rem;
+}
+.sample-card__actions .btn.primary { flex: 1 1 100%; }
+
+/* ─── 阅读区 ───────────────────────────────────────────── */
+.sample-reader {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+/* 标签页与下载条吸顶：文档按整页自然滚动，滚到第 80 题时仍能切换材料或下载 */
+.sample-reader__head {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 12;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--card);
+  box-shadow: 0 6px 12px -12px rgba(23, 35, 28, .4);
+}
+.sample-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--g050);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.sample-tabs [role="tab"] {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 14px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: background .16s, color .16s, border-color .16s;
+}
+.sample-tabs [role="tab"]:hover { background: rgba(255, 255, 255, .7); color: var(--g800); }
+.sample-tabs [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--g700);
+  background: var(--card);
+  color: var(--g800);
+  font-weight: 700;
+}
+.sample-reader__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px clamp(16px, 2.4vw, 26px);
+}
+.sample-reader__status { margin: 0; color: var(--faint); font-size: .8125rem; }
+.sample-reader__downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+.sample-reader__downloads .btn { min-height: 34px; padding-inline: 12px; font-size: .78rem; }
+.sample-reader__body {
+  padding: clamp(18px, 2.6vw, 34px) clamp(16px, 3vw, 40px) clamp(26px, 3.4vw, 44px);
+}
+.sample-reader__body:focus-visible { outline: 2px solid var(--g700); outline-offset: -2px; }
+
+/* ─── 正文排版（由 scripts/build-sample-docs.py 生成）──────── */
+.doc {
+  max-width: 78ch;
+  margin: 0 auto;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1rem;
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+}
+.doc-title {
+  margin: 0 0 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--serif);
+  font-size: clamp(1.15rem, 2.1vw, 1.42rem);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: .01em;
+  text-align: center;
+}
+.doc-meta {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: .875rem;
+  text-align: center;
+}
+.doc-h1 { margin: 0 0 8px; color: var(--faint); font-size: .875rem; font-weight: 600; letter-spacing: .08em; }
+.doc-h2, .doc-part {
+  margin: 32px 0 12px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--serif);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.doc-h2:first-child, .doc-part:first-child { margin-top: 0; }
+.doc-h3, .doc-topic {
+  margin: 24px 0 8px;
+  color: var(--g800);
+  font-family: var(--serif);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.doc-p { margin: 0 0 10px; text-indent: 2em; }
+.doc-notice {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.8;
+}
+.doc-context {
+  margin: 20px 0 10px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--g700);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--g050);
+  font-size: .94rem;
+  line-height: 1.85;
+  text-indent: 0;
+}
+/* 案例材料下的场景分条（①②③）整体右缩，与案例正文形成层级 */
+.doc-context ~ .doc-p { text-indent: 2em; }
+
+/* 题目：编号左挂，题干与选项对齐 */
+.q { margin: 0 0 6px; padding: 9px 0 0; }
+.q-stem { margin: 0 0 5px; padding-left: 2.4em; text-indent: -2.4em; }
+.q-no {
+  display: inline-block;
+  min-width: 2.4em;
+  padding-right: .35em;
+  /* text-indent 会继承进 inline-block，不重置会把编号推出自身盒子左侧 */
+  text-indent: 0;
+  color: var(--g800);
+  font-family: var(--sans);
+  font-size: .86em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.q-opts { display: flex; flex-direction: column; gap: 1px; padding-left: 2.4em; }
+/* 答题括号作为整体换行，避免行尾只剩一个右括号 */
+.blank { white-space: nowrap; }
+.opt-row { display: flex; flex-wrap: wrap; gap: 1px 22px; }
+.opt { display: block; min-width: 0; font-size: .97em; line-height: 1.8; }
+
+/* 表格：试卷评分表与答题卡 */
+.doc-table {
+  width: 100%;
+  margin: 16px 0 20px;
+  /* 外框由表格自身提供：滚动容器会把末行单元格的底边框裁掉 1px */
+  border: 1px solid var(--line-strong);
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-size: .86rem;
+}
+/* overflow-x 容器同时裁切垂直方向，留 1px 余量保证表格四边完整 */
+.sample-reader__body .table-wrap { padding-bottom: 1px; }
+/* 答题卡 10 列并排，低于该宽度时改为横向滚动，避免每格被压到读不清 */
+.doc-table--answer { min-width: 540px; }
+.doc-table td {
+  padding: 7px 8px;
+  border: 1px solid var(--line-strong);
+  text-align: center;
+  vertical-align: middle;
+}
+.doc-table--sheet td:first-child { background: var(--g050); font-weight: 600; }
+/* 答题卡：奇数行题号、偶数行答案，隔行底色帮助横向读表 */
+.doc-table--answer td { padding: 6px 4px; font-variant-numeric: tabular-nums; }
+.doc-table--answer tr:nth-child(odd) { background: var(--g050); color: var(--muted); }
+.doc-table--answer tr:nth-child(even) td { color: var(--g800); font-weight: 700; font-size: 1rem; }
+
+/* 案例分析题答案行 */
+.key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  padding: 9px 2px;
+  border-bottom: 1px dashed var(--line);
+  font-family: var(--sans);
+  font-size: .88rem;
+}
+.key-cell:first-child { min-width: 5.5em; color: var(--g800); font-weight: 700; }
+.key-cell:not(:first-child) { font-variant-numeric: tabular-nums; }
+
+/* ─── 页尾提示 ─────────────────────────────────────────── */
+.sample-foot {
+  margin-top: 20px;
+  padding: 14px 18px;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: .84rem;
+  line-height: 1.75;
+}
+
+/* ─── 响应式 ───────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .sample-grid { grid-template-columns: minmax(0, 1fr); }
+  .sample-card__no { font-size: 2.1rem; }
+}
+@media (max-width: 620px) {
+  .sample-hero::after { display: none; }
+  .sample-hero__meta { gap: 6px 16px; font-size: .75rem; }
+  .sample-tabs [role="tab"] { padding: 12px 6px; font-size: .8rem; }
+  .sample-reader__bar { padding: 10px 14px; }
+  .sample-reader__downloads { width: 100%; }
+  .sample-reader__downloads .btn { flex: 1 1 0; }
+  .sample-reader__body { padding: 18px 15px 28px; }
+  .doc { font-size: .95rem; line-height: 1.85; }
+  .q-stem { padding-left: 2em; text-indent: -2em; }
+  .q-no { min-width: 2em; }
+  .q-opts { padding-left: 2em; }
+  .doc-table { font-size: .74rem; }
+  .doc-table td { padding: 5px 3px; }
+}
+
+/* 打印：只留正文，隐藏横幅、卡片与下载条 */
+@media print {
+  .sample-hero, .sample-grid, .sample-tabs, .sample-reader__bar, .sample-foot,
+  #site-header, #site-footer { display: none !important; }
+  .sample-reader { border: 0; }
+  .sample-reader__body { max-height: none; overflow: visible; padding: 0; }
+  .doc { max-width: none; font-size: 10.5pt; }
+}

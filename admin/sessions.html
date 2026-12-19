@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>统一模考 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="../css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container">
+    <div class="page-head"><h1>统一模考管理</h1><p>按学院勾选应考学生、选择试卷与开考时间，发布场次并查看进度。</p></div>
+    <div id="admin-tabs"></div>
+    <section class="card">
+      <div class="spread"><h2>场次进度</h2><a class="btn sm" href="#new-session">新建场次</a></div>
+      <div class="form-grid">
+        <label class="field"><span class="label">选择场次</span><select id="session-select"><option value="">暂无场次</option></select></label>
+        <div class="row"><button class="btn" id="refresh-session" type="button">刷新</button><a class="btn" id="open-report" hidden>查看场次报表</a></div>
+      </div>
+      <p class="inline-status muted" id="session-action" role="status"></p>
+      <div id="session-detail" hidden>
+        <div class="spread"><h3 id="session-title"></h3><span class="status review" id="session-status"></span></div>
+        <p id="session-meta" class="muted"></p>
+        <div class="metric-grid">
+          <div class="metric"><div class="value" id="roster">—</div><div class="name">应考</div></div>
+          <div class="metric"><div class="value" id="actual">—</div><div class="name">已入场</div></div>
+          <div class="metric"><div class="value" id="locked">—</div><div class="name">已交卷</div></div>
+          <div class="metric"><div class="value" id="abnormal">—</div><div class="name">异常记录</div></div>
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn primary" id="publish-btn" type="button">发布场次</button>
+          <button class="btn" id="edit-draft-btn" type="button" hidden>编辑本场</button>
+          <button class="btn" id="reopen-btn" type="button">撤回为草稿</button>
+          <button class="btn" id="extend-btn" type="button">个人补时</button>
+          <button class="btn" id="makeup-btn" type="button" hidden>独立补考场</button>
+          <button class="btn danger" id="collect-btn" type="button">统一收卷</button>
+          <button class="btn danger" id="delete-session-btn" type="button" hidden>删除场次</button>
+        </div>
+        <div class="divider"></div>
+        <div class="monitor-list-head">
+          <span class="small muted" id="monitor-list-note">应考名单</span>
+          <button class="btn sm" type="button" id="monitor-list-toggle" hidden>展开全部</button>
+        </div>
+        <div class="monitor-list" id="monitor-list">
+          <table>
+            <thead><tr><th>学号</th><th>姓名</th><th>状态</th><th>截止时间</th><th class="num">补时</th></tr></thead>
+            <tbody id="monitor-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <section class="card" id="new-session">
+      <h2>新建场次</h2>
+      <form id="roster-form">
+        <div class="form-grid">
+          <label class="field"><span class="label" id="class-label">开考学院</span><select id="new-college" aria-label="开考学院"></select></label>
+          <label class="field"><span class="label">场次名称（选填）</span><input id="session-name" maxlength="80" placeholder="例如 12 月统测" /></label>
+          <label class="field"><span class="label">试卷</span><select id="paper-select">
+            <option value="RANDOM-2026">按标准卷比例随机组卷 · 135 题</option>
+          </select></label>
+
+          <div class="field span-all" id="roster-pick-field">
+            <div class="label-row">
+              <span class="label">应考学生</span>
+              <span class="small muted" id="roster-pick-count">已选 0 人</span>
+            </div>
+            <div class="pick-toolbar">
+              <input type="search" id="roster-search" placeholder="搜索姓名或学号" autocomplete="off" />
+              <button class="btn sm" type="button" id="roster-all">全选</button>
+              <button class="btn sm" type="button" id="roster-none">清空</button>
+            </div>
+            <div class="check-list" id="roster-pick-list" role="group" aria-label="本学院应考学生"></div>
+          </div>
+
+          <div class="sub-grid">
+            <label class="field"><span class="label">时长（分钟）</span><input type="number" id="duration-minutes" value="120" min="1" max="180" required /></label>
+            <label class="field"><span class="label">开考时间</span><input id="start-time" type="datetime-local" /></label>
+            <label class="field"><span class="label">出分时间（选填）</span><input id="result-time" type="datetime-local" /></label>
+            <label class="field"><span class="label">解析公布（选填）</span><input id="analysis-time" type="datetime-local" /></label>
+          </div>
+        </div>
+        <p class="small muted" id="roster-note">勾选应考学生后创建；未勾选的学生不进入本场名单。出分时间留空时，学生交卷后即可看到分数；答案与解析仍默认等原定考试结束才开放，提前收卷也不会提前看到。解析可设置更晚的时间，有补时学生仍作答时继续保护解析。</p>
+        <label class="check-inline" id="redraw-paper-field" hidden>
+          <input type="checkbox" id="redraw-paper" /> 保存时重新抽题组卷（会作废当前草稿卷）
+        </label>
+        <div class="row">
+          <button class="btn primary" id="import-roster" disabled>创建草稿场次</button>
+          <button class="btn" id="cancel-edit" type="button" hidden>取消编辑</button>
+        </div>
+        <p class="inline-status muted" id="roster-action" role="status"></p><p class="small muted" id="roster-preview"></p>
+      </form>
+    </section>
+    <dialog id="extend-dialog" aria-labelledby="extend-title">
+      <form id="extend-form">
+        <h2 id="extend-title">为学生补时</h2>
+        <label class="field"><span class="label">学生</span><select id="extend-student" required></select></label>
+        <label class="field"><span class="label">分钟数</span><input id="extend-minutes" type="number" min="1" max="180" value="10" required /></label>
+        <label class="field"><span class="label">原因</span><input id="extend-reason" required maxlength="240" /></label>
+        <div class="row"><button class="btn primary" type="submit">确认补时</button><button class="btn" type="button" id="cancel-extend">取消</button></div>
+      </form>
+    </dialog>
+    <dialog id="delete-dialog" aria-labelledby="delete-title">
+      <form id="delete-form">
+        <h2 id="delete-title">删除场次</h2>
+        <p class="small muted" id="delete-warning"></p>
+        <label class="field"><span class="label">输入场次名称以确认</span><input id="delete-confirm-name" required autocomplete="off" /></label>
+        <div class="row"><button class="btn danger" type="submit">确认删除</button><button class="btn" type="button" id="cancel-delete">取消</button></div>
+      </form>
+    </dialog>
+    <dialog id="makeup-dialog" aria-labelledby="makeup-title">
+      <form id="makeup-form">
+        <h2 id="makeup-title">开设独立补考场</h2>
+        <p class="small muted">为勾选学生另抽同等配分的试卷，避开原题和原案例。补考从发布时开始计时，结束后按场次规则出分。</p>
+        <div class="field">
+          <span class="label">补考学生</span>
+          <div class="check-list" id="makeup-students"></div>
+          <p class="small muted" id="makeup-count">已选 0 人</p>
+        </div>
+        <label class="field"><span class="label">补考时长（分钟）</span><input id="makeup-minutes" type="number" min="1" max="180" value="60" required /></label>
+        <label class="field"><span class="label">原因</span><input id="makeup-reason" required maxlength="240" placeholder="例如 因病缺考，凭医务证明补考" /></label>
+        <div class="row"><button class="btn primary" type="submit" id="makeup-submit">创建补考场</button><button class="btn" type="button" id="cancel-makeup">取消</button></div>
+      </form>
+    </dialog>
+  </main>
+  <div id="site-footer"></div>
+  <script src="../js/session-boot.js"></script>
+  <script src="../js/core.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/admin-tabs.js"></script>
+  <script src="../js/import-table.js"></script>
+  <script src="../js/session-admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>试卷校验 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="../css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>试卷校验</h1>
+      <p>核对标准结构，并查看可用于新场次的试卷。</p>
+    </div>
+    <div id="admin-tabs"></div>
+
+    <section class="card">
+      <div class="spread">
+        <h2>平台练习卷配分</h2>
+        <button class="btn primary" id="validate-btn">校验结构</button>
+      </div>
+      <table>
+        <thead><tr><th>内容模块</th><th class="num">单选题</th><th class="num">多选题</th><th class="num">判断题</th><th class="num">案例组</th><th class="num">模块总分</th></tr></thead>
+        <tbody id="quota-body"></tbody>
+        <tfoot><tr><th>总计</th><th class="num">40 题</th><th class="num">15 题</th><th class="num">20 题</th><th class="num">12 组</th><th class="num">150 分</th></tr></tfoot>
+      </table>
+      <p id="validate-result" class="inline-status" role="status">点击“校验结构”核对题量、分值、题号和案例组。</p>
+    </section>
+
+    <section class="card">
+      <h2>试卷用途</h2>
+      <table>
+        <thead><tr><th>卷别</th><th>题数</th><th>来源</th><th>用途</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr><td>按标准卷比例组卷</td><td>135</td><td>全库随机（40 单选 / 15 多选 / 20 判断 / 12 组案例）</td><td>个人模考、班级考试</td><td><span class="status published">公开</span></td></tr>
+          <tr><td>平台练习卷</td><td>135</td><td>平台自编</td><td>结构校验基准</td><td><span class="status draft">仅校验</span></td></tr>
+        </tbody>
+      </table>
+      <a class="btn" href="sessions.html#new-session">前往新建场次</a>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="../js/session-boot.js"></script>
+  <script src="../js/core.js"></script>
+  <script src="../data/catalog.js"></script>
+  <script src="../data/demo.js"></script>
+  <script src="../data/paper.js"></script>
+  <script src="../data/learning.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/admin-tabs.js"></script>
+  <script>
+    (function () {
+      const d = window.APP_DATA;
+      const esc = (window.AICore && window.AICore.escapeHtml) || ((s) => String(s == null ? '' : s));
+      const std = d.standardPaper || {};
+      const rows = (std.moduleQuotas || d.moduleQuotas || []).map((q) => {
+        const m = d.moduleById(q.moduleId);
+        const qs = (d.questions || []).filter((x) => x.moduleId === q.moduleId);
+        const count = (t) => qs.filter((x) => x.type === t).length;
+        return `<tr><td>${esc(m ? m.name : q.moduleId)}</td><td class="num">${count('single')}</td><td class="num">${count('multiple')}</td>
+          <td class="num">${count('judgment')}</td><td class="num">${count('case') / 5 || 0}</td><td class="num"><strong>${q.score || q.total}</strong></td></tr>`;
+      }).join('');
+      document.getElementById('quota-body').innerHTML = rows;
+      document.getElementById('validate-btn').onclick = () => {
+        const qs = d.questions || [];
+        const types = qs.reduce((a, q) => { a[q.type] = (a[q.type] || 0) + 1; return a; }, {});
+        const expected = { single: 40, multiple: 15, judgment: 20, case: 60 };
+        const score = qs.reduce((a, q) => a + (q.type === 'multiple' ? 2 : 1), 0);
+        const unique = new Set(qs.map((q) => q.id)).size === qs.length;
+        const caseCounts = new Map();
+        for (const q of qs.filter(q => q.type === 'case')) {
+          caseCounts.set(q.caseId, (caseCounts.get(q.caseId) || 0) + 1);
+        }
+        const casesValid = caseCounts.size === 12 && !caseCounts.has(null) && [...caseCounts.values()].every(n => n === 5);
+        const quotaValid = d.modules.every(m =>
+          qs.filter(q => q.moduleId === m.id).reduce((sum, q) => sum + (q.type === 'multiple' ? 2 : 1), 0) === m.score);
+        const ok = qs.length === 135 && score === 150 && Object.keys(expected).every((k) => types[k] === expected[k]) && unique && casesValid && quotaValid;
+        const box = document.getElementById('validate-result');
+        box.className = 'notice ' + (ok ? 'ok' : 'bad');
+        box.textContent = ok
+          ? `校验通过：135 题 / 150 分；单选 ${types.single}、多选 ${types.multiple}、判断 ${types.judgment}、案例 ${types.case / 5} 组 × 5 题；七模块配额一致，题号唯一。`
+          : `校验未通过：共 ${qs.length} 题、${score} 分。${unique ? '' : '存在重复题号。'}${casesValid ? '' : '案例组数量或组内题数不符。'}${quotaValid ? '' : '模块分值不符。'}`;
+      };
+    })();
+  </script>
+</body>
+</html>

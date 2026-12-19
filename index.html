@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>人工智能素养 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="css/site.css" />
+  <script src="js/content-shield.js"></script>
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="home">
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">AI Literacy Lab · 原创演示数据</p>
+          <h1 id="home-title">人工智能素养<em>AI LITERACY · LEARNING &amp; ASSESSMENT</em></h1>
+          <p class="lede">体验从知识点到整卷复盘的学习流程。按七个模块自主安排学习进度，随时进入<b>自由练习</b>；班级模拟考试在同一入口进行，学习记录与成绩集中查看。</p>
+          <div class="hero-actions">
+            <a class="btn primary" href="learn.html">进入学习模块</a>
+            <a class="btn" href="exam.html">查看考试安排</a>
+          </div>
+          <div class="hero-meta">
+            <div><strong id="stat-modules">7</strong>课程模块</div>
+            <div><strong id="stat-points">26</strong>核心考点</div>
+            <div><strong>135</strong>标准卷题量</div>
+            <div><strong>120</strong>考试分钟</div>
+          </div>
+        </div>
+
+        <aside class="exam-card" aria-labelledby="exam-card-title">
+          <span class="eyebrow">模拟考试</span>
+          <h2 id="exam-card-title">统一组卷 · 集中阅卷</h2>
+          <p class="sub">由教师按场次统一发布，学生在规定时间内完成。</p>
+          <dl class="exam-facts">
+            <div><dt>试卷题量</dt><dd>135<small>题</small></dd></div>
+            <div><dt>考试时长</dt><dd>120<small>分钟</small></dd></div>
+            <div><dt>卷面满分</dt><dd>150<small>分</small></dd></div>
+            <div><dt>题型</dt><dd class="txt">单项选择<br />多项选择<br />判断题<br />案例分析</dd></div>
+          </dl>
+          <div class="exam-state"><span class="dot" aria-hidden="true"></span><span id="class-status">正在读取场次…</span></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="band" id="learning-progress">
+      <div class="container">
+        <div class="band-head">
+          <h2>我的学习进度 <span>STUDY PROGRESS</span></h2>
+          <a id="progress-link" href="learn.html">打开学习目录 →</a>
+        </div>
+        <div class="prog-track">
+          <div>
+            <div class="prog-num"><b id="learned-stat">0</b><span id="progress-total">/ 0 个学习单元</span></div>
+            <p id="progress-message" role="status">正在读取学习进度…</p>
+            <div class="ticks" id="learning-ticks" aria-hidden="true"></div>
+            <div class="tick-axis"><span>单元 01</span><span id="tick-end">—</span></div>
+          </div>
+          <div class="prog-side">
+            <h3>学习概况</h3>
+            <ul>
+              <li><span>学习单元</span><b id="side-units">—</b></li>
+              <li><span>已学习</span><b id="side-done">—</b></li>
+              <li><span>待学习</span><b id="side-todo">—</b></li>
+              <li><span>核心考点</span><b id="side-points">—</b></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" style="padding-top:0">
+      <div class="container">
+        <div class="band-head">
+          <h2>学习模块 <span>MODULES</span></h2>
+          <a href="learn.html">全部考点 →</a>
+        </div>
+        <ul class="mods" id="module-list"></ul>
+      </div>
+    </section>
+
+    <section class="band" style="padding-top:0">
+      <div class="container">
+        <div class="band-head">
+          <h2>平台怎么用 <span>HOW IT WORKS</span></h2>
+          <a href="learn.html">开始第一步 →</a>
+        </div>
+        <div class="task-grid">
+          <a class="step-card main" href="learn.html">
+            <span class="step">第一步 · 自主学习</span>
+            <h3>按模块学考点</h3>
+            <p>七个模块、二十六个考点，每个考点含讲解、要点与配套练习。学完一个标记一个，进度自动记录，随时可以接着上次继续。</p>
+            <div class="foot"><span id="step-units">学习单元 · 考点</span><span class="go">开始学习 →</span></div>
+          </a>
+          <a class="step-card" href="practice.html">
+            <span class="step">第二步 · 自由练习</span>
+            <h3>自选范围答题</h3>
+            <p>按考点或题型自由组卷，随时开始、随时交卷，提交后即时判分并给出逐题解析。</p>
+            <div class="foot"><span>不限次数</span><span>进入 →</span></div>
+          </a>
+          <a class="step-card" href="exam.html">
+            <span class="step">第三步 · 统一考试</span>
+            <h3>参加模拟考试</h3>
+            <p>教师发布场次与开考时间，学生按场次进入答题，并在成绩公布后查看结果。</p>
+            <div class="foot"><span id="step-sessions">班级场次</span><span>查看 →</span></div>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="js/session-boot.js"></script>
+  <script src="data/catalog.js"></script>
+  <script src="data/learning.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script>
+    (function () {
+      const d = window.APP_DATA;
+      const api = window.PlatformAPI;
+      const $ = (id) => document.getElementById(id);
+      const message = $('progress-message');
+      const progressLink = $('progress-link');
+      /* 教师/管理员登录后停留在前台首页时，不请求仅限学生的进度与场次接口 */
+      const me = api.currentUser();
+      const isStudent = !!me && me.role === 'student';
+      /* 学习进度只统计可从学习目录进入的考点精讲单元，模板单元不再计入分母 */
+      const learningUnits = d.units.filter((unit) => unit.kind === '考点证据');
+      const totalUnits = learningUnits.length;
+      const totalPoints = d.modules.reduce((sum, m) => sum + m.points.length, 0);
+
+      $('stat-modules').textContent = d.modules.length;
+      $('stat-points').textContent = totalPoints;
+      $('side-points').textContent = totalPoints;
+      $('side-units').textContent = totalUnits;
+      $('progress-total').textContent = '/ ' + totalUnits + ' 个学习单元';
+      $('tick-end').textContent = totalUnits;
+      $('step-units').textContent = '7 模块 · ' + totalPoints + ' 考点';
+
+      const renderTicks = (done) => {
+        const box = $('learning-ticks');
+        box.textContent = '';
+        if (totalUnits > 32) {
+          box.className = 'prog-bar';
+          const fill = document.createElement('i');
+          fill.style.width = (totalUnits ? (done / totalUnits) * 100 : 0) + '%';
+          box.append(fill);
+          return;
+        }
+        box.className = 'ticks';
+        for (let i = 0; i < totalUnits; i += 1) {
+          const tick = document.createElement('i');
+          if (i < done) tick.className = 'done';
+          else if (i === done) tick.className = 'now';
+          box.append(tick);
+        }
+      };
+      renderTicks(0);
+
+      if (api.useRemote && !me) {
+        message.textContent = '登录后可查看自己的学习进度和班级场次。';
+        progressLink.href = window.PlatformNav.loginHref();
+        progressLink.textContent = '登录查看 →';
+        $('side-done').textContent = '—';
+        $('side-todo').textContent = '—';
+      } else if (api.useRemote && !isStudent) {
+        message.textContent = '教师账号不累计学习进度，场次与成绩请在工作台查看。';
+        progressLink.href = 'admin/index.html';
+        progressLink.textContent = '进入教师工作台 →';
+        $('side-done').textContent = '—';
+        $('side-todo').textContent = '—';
+      } else {
+        api.getLearningProgress(api.currentUserId()).then(({ progress }) => {
+          const learned = new Set(progress.filter(unit => unit.status === '已学习').map(unit => unit.unit_id));
+          const count = learningUnits.filter(unit => learned.has(unit.id)).length;
+          $('learned-stat').textContent = count;
+          $('progress-total').textContent = '/ ' + totalUnits + ' 个学习单元';
+          $('side-done').textContent = count;
+          $('side-todo').textContent = totalUnits - count;
+          renderTicks(count);
+          message.textContent = count ? '' : '打开任一考点精讲即自动计入「已学习」。';
+        }).catch(() => {
+          $('side-done').textContent = '—';
+          $('side-todo').textContent = '—';
+          message.textContent = '进度暂时无法读取，仍可打开学习目录。';
+        });
+      }
+
+      const classStatus = $('class-status');
+      if (!api.useRemote) {
+        classStatus.textContent = '当前为演示模式，场次数据仅供体验';
+        $('step-sessions').textContent = '演示场次';
+      } else if (isStudent) {
+        api.getStudentSessions(api.currentUserId()).then(sessions => {
+          const eligible = sessions.filter(s => ['可开考', '进行中', '未开考', '候场'].includes(s.state));
+          classStatus.textContent = eligible.length
+            ? '本学期 ' + eligible.length + ' 场待参加或进行中的模拟考试'
+            : '暂无可参加的场次，场次由教师统一发布';
+          $('step-sessions').textContent = '本学期 ' + eligible.length + ' 场';
+        }).catch(() => { classStatus.textContent = '场次暂时无法读取'; });
+      } else if (me) {
+        classStatus.textContent = '教师账号请在工作台查看场次与成绩';
+        $('step-sessions').textContent = '教师工作台';
+      } else {
+        classStatus.textContent = '登录后可查看本人可参加的场次';
+      }
+
+      const moduleList = $('module-list');
+      d.modules.forEach((m, i) => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = 'learn-detail.html?id=' + encodeURIComponent(m.id);
+        const no = document.createElement('span');
+        no.className = 'no';
+        no.textContent = String(i + 1).padStart(2, '0');
+        const title = document.createElement('span');
+        title.className = 't';
+        title.textContent = m.name;
+        const meta = document.createElement('span');
+        meta.className = 'meta';
+        meta.textContent = m.points.length + ' 个考点';
+        const score = document.createElement('span');
+        score.className = 'score';
+        score.textContent = m.score + ' 分';
+        const arrow = document.createElement('span');
+        arrow.className = 'arrow';
+        arrow.textContent = '→';
+        link.append(no, title, meta, score, arrow);
+        item.append(link);
+        moduleList.append(item);
+      });
+    })();
+  </script>
+</body>
+</html>

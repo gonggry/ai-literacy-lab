@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <script>window.opener = null;</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>知识点详情 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="css/site.css" />
+  <link rel="stylesheet" href="css/knowledge.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="detail-page">
+    <header class="scope-header">
+      <a href="learn.html">学习模块</a>
+      <h1 class="detail-title" id="detail-title">知识点详情</h1>
+      <div class="detail-time">依据：《人工智能通识素养》课程考试大纲</div>
+    </header>
+    <div id="detail-content" class="scope-body"></div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="js/session-boot.js"></script>
+  <script src="js/core.js"></script>
+  <script src="data/catalog.js"></script>
+  <script src="data/resources.js"></script>
+  <script src="data/syllabus.js"></script>
+  <script src="data/demo.js"></script>
+  <script src="data/paper.js"></script>
+  <script src="data/learning.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script>
+    (function () {
+      const d = window.APP_DATA;
+      const esc = (window.AICore && window.AICore.escapeHtml) || ((s) => String(s == null ? '' : s));
+      const id = new URLSearchParams(location.search).get('id') || '';
+      if (id.startsWith('case:')) {
+        location.replace('practice.html?type=case');
+        return;
+      }
+      const titleEl = document.getElementById('detail-title');
+      const contentEl = document.getElementById('detail-content');
+      const a = (text, href) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+      const local = (text, href) => `<a href="${esc(href)}">${esc(text)}</a>`;
+      const rowLink = (text, href) => `<a class="module-row" href="${esc(href)}">${esc(text)}</a>`;
+      const buttonLink = (text, href) => `<a class="btn primary" href="${esc(href)}">${esc(text)}</a>`;
+      const li = (html) => `<li>${html}</li>`;
+      const label = (text) => `<h2 class="detail-label">${esc(text)}</h2>`;
+      const ol = (items) => `<ol class="requirement-list">${items.map(li).join('')}</ol>`;
+
+      function renderModule(moduleId) {
+        const module = d.moduleById(moduleId);
+        if (!module) return false;
+        titleEl.textContent = module.name;
+        const scope = d.syllabus[module.id];
+        const requirements = scope.requirements.split(/[；。]/).filter(Boolean).map(esc);
+        const studyLinks = module.points.map((point) =>
+          rowLink(point.title, 'learn-detail.html?id=unit:' + encodeURIComponent('u-' + point.id))).join('');
+        contentEl.innerHTML = label('按考点学习')
+          + '<nav class="topic-links" aria-label="本模块考点">' + studyLinks + '</nav>'
+          + '<p class="detail-actions">' + local('查看本模块课程与资料', 'learn.html?resources=' + encodeURIComponent(module.id) + '#resources') + '</p>'
+          + '<details class="syllabus-details"><summary>查看统测大纲 · ' + module.score + ' 分</summary>'
+          + label('考试内容') + '<p>' + esc(scope.topics) + '</p>'
+          + label('考试要求') + ol(requirements) + '</details>';
+        return true;
+      }
+
+      function renderType(type) {
+        const names = { single: '单项选择题', multiple: '多项选择题', judgment: '判断题', case: '案例分析题' };
+        if (!Object.hasOwn(names, type)) return false;
+        /* 模块分值直接取真实组卷矩阵（与服务端 core.scoreMatrix 同源），
+           不再读手工维护的 moduleQuotas 题数字段——两者早已不同步。 */
+        const matrix = window.AICore && window.AICore.scoreMatrix
+          ? window.AICore.scoreMatrix(d.moduleQuotas, d.paper) : null;
+        const quota = (key) => {
+          if (!matrix) return d.moduleQuotas.map((q) => q.total).join('、');
+          if (key === 'multiple') return matrix.multiple.map((n) => n * 2).join('、');
+          if (key === 'case') return matrix.casePts.join('、');
+          return matrix[key].join('、');
+        };
+        /* 只讲题型本身的信息与要求，不出现题库内部的平台题号。 */
+        const rules = {
+          single: [
+            '40 小题，每小题 1 分，共 40 分，占标准卷 150 分的 26.7%。',
+            '统测样卷每题给出 5 个备选项，选择唯一正确项。答对得 1 分，答错或未答得 0 分。',
+            `7 个模块的分值依次为 ${quota('single')} 分，其中模块 04、05、03 占比最高。`,
+            '考查重点是概念界定与术语关系（如人工智能、机器学习、深度学习的层级）、情境中的技术辨识，以及对「模型输出即事实」一类推断的识别。',
+            '作答时先按题干情境排除明显不符的选项，再比较剩余选项的边界；遇到「只有」「一定」「全部」等绝对化表述，回到材料核对证据。'
+          ],
+          multiple: [
+            '15 小题，每小题 2 分，共 30 分，占标准卷的 20%。',
+            '统测样卷每题给出 5 个备选项，其中有两个或以上正确项。所选与正确答案完全一致得 2 分，多选、少选或错选均不得分。',
+            `7 个模块的分值依次为 ${quota('multiple')} 分。`,
+            '考查重点是同一情境下的多角度判断，常见设问为「下列判断合理的有」，选项分别对应成因、风险、处置措施等不同角度。',
+            '作答时逐项独立判断，不要因为某一项有把握就整体选定；选项之间互相排斥时，需要回到材料复核依据。'
+          ],
+          judgment: [
+            '20 小题，每小题 1 分，共 20 分，占标准卷的 13.3%。',
+            '每题只判断结论是否有证据支持，在「正确」「错误」中二选一；答对得 1 分，答错或未答不得分。',
+            `7 个模块的分值依次为 ${quota('judgment')} 分。`,
+            '考查重点是识别绝对化表述、把引用等同于证据、把个案推广为普遍结论，以及把模型输出直接当作事实依据等常见错误。',
+            '作答时先找结论中的范围与限定词，再判断已有材料能否支持到这一范围；范围被放大的结论通常不成立。'
+          ],
+          case: [
+            '12 组案例，每组 5 个子题，每小题 1 分，共 60 分，占标准卷的 40%。',
+            '案例材料在作答全程可见；子题围绕同一材料的不同判断，逐题独立计分，答对得 1 分。',
+            `7 个模块的分值依次为 ${quota('case')} 分，模块 04 占比最高。`,
+            '考查重点是区分「材料直接支持」「需要补充证据」「超出材料范围」三类表述，并在材料范围内提出处置建议。',
+            '作答时先读设问，再回材料定位依据，避免用材料之外的常识替代材料证据。'
+          ]
+        };
+        titleEl.textContent = `题型：${names[type]}`;
+        const [score, rule, distribution, focus, tip] = rules[type];
+        contentEl.innerHTML = label('题量与分值') + '<p class="point-explanation">' + esc(score) + '</p>'
+          + label('作答与计分') + '<p class="point-explanation">' + esc(rule) + '</p>'
+          + label('考查重点') + ol([esc(distribution), esc(focus), esc(tip)])
+          + '<div class="point-practice">' + buttonLink('按该题型练习', 'practice.html?type=' + encodeURIComponent(type)) + '</div>';
+        return true;
+      }
+
+      function renderUnit(unit) {
+        const point = d.pointById(unit.pointId);
+        titleEl.textContent = point.title;
+        document.querySelector('.detail-time').innerHTML =
+          local(point.moduleName, 'learn-detail.html?id=' + encodeURIComponent(unit.moduleId));
+        const readings = d.courseResources.filter((resource) => Object.hasOwn(resource.points, unit.pointId));
+        const readingList = readings.map((resource) =>
+          '<li>' + a(resource.title, resource.url)
+          + '<span class="point-resource-meta">' + esc(d.resourceFormats[resource.format] + ' · ' + resource.source + ' · ' + resource.access) + '</span>'
+          + '<p>' + esc(resource.points[unit.pointId]) + '</p></li>').join('');
+        const explanation = unit.explanation.split('\n\n').map((body) => '<p>' + esc(body) + '</p>').join('');
+        contentEl.innerHTML = '<p class="point-goal"><strong>学完能做到</strong>' + esc(unit.goal) + '</p>'
+          + label('核心讲解') + '<div class="point-explanation">' + explanation + '</div>'
+          + '<p class="point-misconception"><strong>易错辨析</strong>' + esc(unit.misconception) + '</p>'
+          + label('情境题') + '<div class="point-scenario"><p>' + esc(unit.caseText) + '</p>'
+          + '<details><summary>查看解题思路</summary><p>' + esc(unit.caseAnswer) + '</p></details></div>'
+          + label('对应课程与资料') + '<ul class="point-resources">' + readingList + '</ul>'
+          + (unit.moduleId === 'm6'
+            ? '<p class="detail-actions">' + local('查看政策与规范原文', 'learn.html#authority-documents') + '</p>'
+            : '')
+          + '<div class="point-practice">' + buttonLink('开始练习本考点', 'practice.html?point=' + encodeURIComponent(unit.pointId)) + '</div>';
+        return true;
+      }
+
+      let ok = false;
+      let unit = null;
+      if (id.startsWith('unit:')) {
+        const requested = d.unitById(id.slice(5));
+        if (requested) unit = d.unitById('u-' + requested.pointId);
+        if (unit) ok = renderUnit(unit);
+      } else {
+        ok = renderModule(id) || renderType(id);
+      }
+
+      if (ok) document.title = titleEl.textContent + ' · 学习模块';
+
+      if (unit && ok) {
+        const api = window.PlatformAPI;
+        const unitId = unit.id;
+        const status = document.createElement('p');
+        status.className = 'inline-status muted';
+        status.setAttribute('role', 'status');
+        const { setFeedback } = window.PlatformNav;
+        if (!api.useRemote || api.currentUserId()) {
+          contentEl.append(status);
+          (async () => {
+            setFeedback(status, '正在记录学习进度…', 'busy');
+            try {
+              const { progress } = await api.getLearningProgress(api.currentUserId());
+              const already = progress.some((unit) => unit.unit_id === unitId && unit.status === '已学习');
+              if (!already) await api.saveLearningProgress(unitId, '已学习');
+              setFeedback(status, '本考点已计入学习进度。', 'ok');
+            } catch {
+              setFeedback(status, '学习进度记录失败，下次打开会再试。', 'warn');
+            }
+          })();
+        } else {
+          const login = document.createElement('a');
+          login.className = 'btn';
+          login.href = window.PlatformNav.loginHref();
+          login.textContent = '登录后自动记录学习进度';
+          contentEl.append(login);
+          status.textContent = '';
+        }
+      }
+      if (!ok) {
+        titleEl.textContent = '未找到对应知识点';
+        contentEl.innerHTML = label('具体要求') + ol([`${local('返回学习目录', 'learn.html')} 重新选择。`]);
+      }
+    })();
+  </script>
+</body>
+</html>

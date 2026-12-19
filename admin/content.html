@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>学习内容 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="../css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container">
+    <div class="page-head"><h1>学习内容</h1><p>按模块查看大纲和学习单元。</p></div>
+    <div id="admin-tabs"></div>
+    <section class="card">
+      <div class="spread"><h2>课程大纲</h2><a class="btn sm" href="../learn.html">打开学生目录</a></div>
+      <table>
+        <thead><tr><th>模块</th><th>大纲页码</th><th>考点数</th><th>学习单元</th></tr></thead>
+        <tbody id="mapping-body"></tbody>
+      </table>
+    </section>
+    <section class="card">
+      <div class="spread"><h2>学习单元</h2><label class="field"><span class="label">筛选模块</span><select id="resource-module"></select></label></div>
+      <table>
+        <thead><tr><th>单元</th><th>类型</th><th>关联考点</th></tr></thead>
+        <tbody id="resource-body"></tbody>
+      </table>
+    </section>
+  </main>
+  <div id="site-footer"></div>
+  <script src="../js/session-boot.js"></script>
+  <script src="../data/catalog.js"></script>
+  <script src="../data/learning.js"></script>
+  <script src="../js/core.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/admin-tabs.js"></script>
+  <script>
+    (function () {
+      const d = window.APP_DATA;
+      const esc = window.AICore.escapeHtml;
+      const picker = document.getElementById('resource-module');
+      document.getElementById('mapping-body').innerHTML = d.modules.map(m => '<tr><td><a href="../learn-detail.html?id='
+        + encodeURIComponent(m.id) + '">' + esc(m.name) + '</a> · ' + m.score + ' 分</td><td>第 ' + esc(m.pdfPage)
+        + ' 页</td><td>' + m.points.length + '</td><td>' + d.units.filter(u => u.moduleId === m.id).length + '</td></tr>').join('');
+      picker.replaceChildren(new Option('全部模块', ''), ...d.modules.map(m => new Option(m.name, m.id)));
+      function render() {
+        document.getElementById('resource-body').innerHTML = d.units.filter(u => !picker.value || u.moduleId === picker.value)
+          .map(u => '<tr><td><a href="../learn-detail.html?id=unit:' + encodeURIComponent(u.id) + '">' + esc(u.title)
+            + '</a></td><td>' + esc(u.kind) + '</td><td>' + esc(d.pointById(u.pointId)?.title || '—') + '</td></tr>').join('');
+      }
+      picker.onchange = render;
+      render();
+    })();
+  </script>
+</body>
+</html>

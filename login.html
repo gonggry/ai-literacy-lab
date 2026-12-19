@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>学生登录 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container login-page">
+    <div class="login-layout">
+      <aside class="login-aside">
+        <a class="brand" href="index.html" aria-label="AI Literacy Lab 人工智能素养学习与测试平台首页">
+          <img class="brand-emblem" src="assets/logo-emblem.svg" alt="" width="52" height="52" />
+          <img class="brand-word" src="assets/logo-wordmark.svg" alt="AI Literacy Lab" />
+        </a>
+        <div class="login-aside-body">
+          <h2>人工智能素养<br />学习与测试平台</h2>
+          <p>按模块自主学习、自由练习，参加班级模拟考试。学习记录与成绩在同一账号内保存。</p>
+        </div>
+        <p class="aside-meta">AI Literacy Lab · 开源演示</p>
+      </aside>
+      <div class="login-form-side">
+        <div class="page-head"><h1 id="login-title">学生登录</h1><p id="login-intro">使用账号和密码登录。</p></div>
+        <form id="login-form">
+          <label class="field"><span class="label" id="user-id-label">账号</span><input id="user-id" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
+          <div class="field" id="password-field">
+            <label class="label" for="user-password">密码</label>
+            <div class="password-control"><input id="user-password" type="password" autocomplete="current-password" required /></div>
+          </div>
+          <button class="btn primary" id="login-btn" type="submit">登录</button>
+        </form>
+        <dialog id="device-conflict" aria-labelledby="device-conflict-title">
+          <form method="dialog">
+            <h2 id="device-conflict-title">该账号已在其他设备登录</h2>
+            <p class="small muted" id="device-conflict-hint">继续登录会结束下列设备的登录。考试只恢复服务端已保存的内容，未同步的答案不会转移。</p>
+            <ul class="device-conflict-list" id="device-conflict-list"></ul>
+            <div class="row">
+              <button class="btn" value="cancel" id="device-conflict-cancel">返回</button>
+              <button class="btn primary" value="confirm" id="device-conflict-confirm">结束旧设备并继续登录</button>
+            </div>
+          </form>
+        </dialog>
+        <form id="change-form" hidden>
+          <p class="small muted" id="change-hint">修改密码后立即生效，其他设备上的登录会被退出。</p>
+          <div class="field">
+            <label class="label" for="old-pass">当前密码</label>
+            <div class="password-control"><input id="old-pass" type="password" autocomplete="current-password" required /></div>
+          </div>
+          <div class="field">
+            <label class="label" for="new-pass">新密码</label>
+            <div class="password-control"><input id="new-pass" type="password" autocomplete="new-password" minlength="8" required /></div>
+          </div>
+          <div class="field">
+            <label class="label" for="new-pass2">再次输入新密码</label>
+            <div class="password-control"><input id="new-pass2" type="password" autocomplete="new-password" minlength="8" required /></div>
+          </div>
+          <div class="row"><button class="btn primary" id="change-btn" type="submit">保存新密码</button><button class="btn" type="button" id="change-cancel">取消</button></div>
+        </form>
+        <section id="account-card" hidden>
+          <h2 id="account-name"></h2>
+          <p id="account-note" class="muted" hidden></p>
+          <div class="row"><a class="btn primary" id="continue-link" href="index.html">继续使用</a><button class="btn" type="button" id="change-pass-btn" hidden>修改密码</button><button class="btn" type="button" id="logout-btn">退出登录</button></div>
+        </section>
+        <p class="inline-status muted" id="login-status" role="status"></p>
+      </div>
+    </div>
+  </main>
+  <div id="site-footer"></div>
+  <script src="js/session-boot.js"></script>
+  <script src="data/catalog.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script>
+    (function () {
+      const api = window.PlatformAPI;
+      const form = document.getElementById('login-form');
+      const pass = document.getElementById('user-password');
+      const account = document.getElementById('account-card');
+      const changeForm = document.getElementById('change-form');
+      const status = document.getElementById('login-status');
+      const nav = window.PlatformNav;
+      const { setFeedback } = nav;
+      const params = new URLSearchParams(location.search);
+      const next = params.get('next') || '';
+      const studentPage = /^(?:index|learn|learn-detail|practice|exam|result)\.html(?:[?#]|$)/;
+      const staffPage = /^admin\/(?:index|content|questions|paper|sessions|reports|usage|accounts)\.html(?:[?#]|$)/;
+      const portal = params.get('role') === 'teacher' || (!params.has('role') && staffPage.test(next)) ? 'teacher' : 'student';
+      const teacherPortal = portal === 'teacher';
+      const portalTitle = teacherPortal ? '教师登录' : '学生登录';
+      const requestedPortal = params.has('role') || teacherPortal ? portal : undefined;
+      const intro = document.getElementById('login-intro');
+      const logout = document.getElementById('logout-btn');
+      const accountNote = document.getElementById('account-note');
+      const hidePasswords = Array.from(document.querySelectorAll('.password-control'), control => {
+        const input = control.querySelector('input');
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'password-toggle';
+        toggle.setAttribute('aria-label', '显示' + input.labels[0].textContent);
+        toggle.setAttribute('aria-controls', input.id);
+        toggle.innerHTML = `<svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12s3.5-5.5 10-5.5 10 5.5 10 5.5-3.5 5.5-10 5.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.4"/>
+        </svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 13c3.1 3.1 5.8 4.5 9 4.5s5.9-1.4 9-4.5M6.5 15.8l-1 2.1m6.5-.4v2.3m5.5-4 1 2.1"/>
+        </svg>`;
+        function reveal(visible) {
+          input.type = visible ? 'text' : 'password';
+          toggle.setAttribute('aria-pressed', String(visible));
+          toggle.title = visible ? '隐藏密码' : '显示密码';
+        }
+        toggle.onclick = () => reveal(input.type === 'password');
+        reveal(false);
+        control.append(toggle);
+        return () => reveal(false);
+      });
+      const hideAllPasswords = () => hidePasswords.forEach(hide => hide());
+      window.addEventListener('pagehide', hideAllPasswords);
+      document.title = portalTitle + ' · 人工智能素养测试平台';
+      document.getElementById('login-title').textContent = portalTitle;
+      document.getElementById('user-id-label').textContent = teacherPortal ? '教师或管理员账号' : '账号';
+      const portalIntro = teacherPortal ? '使用教师或管理员账号及密码登录。' : '使用账号和密码登录。';
+      intro.textContent = portalIntro;
+      const safeNext = (user) => {
+        if (nav.isStaff(user)) return staffPage.test(next) ? next : 'admin/index.html';
+        return studentPage.test(next) ? next : 'index.html';
+      };
+      if (!api.useRemote) {
+        intro.textContent = '演示账号：' + (teacherPortal ? 'T01' : 'S001') + '。';
+        document.getElementById('password-field').hidden = true;
+        pass.required = false;
+      }
+      function showAccount() {
+        if (!changeForm.hidden) return;
+        const user = api.currentUser();
+        document.getElementById('login-title').textContent = portalTitle;
+        form.hidden = !!user;
+        account.hidden = !user;
+        if (user) {
+          document.getElementById('account-name').textContent = '当前账号：' + (user.name || user.userId);
+          document.getElementById('continue-link').href = safeNext(user);
+          const switching = nav.isStaff(user) !== teacherPortal;
+          const suggestChange = !switching && api.useRemote && !!user.mustChangePassword;
+          intro.hidden = true;
+          accountNote.hidden = !(switching || suggestChange);
+          accountNote.textContent = switching
+            ? '请先退出当前账号，再使用' + (teacherPortal ? '教师' : '学生') + '账号登录。'
+            : '当前仍在使用初始密码，建议修改（可跳过）。';
+          logout.textContent = switching ? '退出并切换账号' : '退出登录';
+          /* 改密入口仅在服务端可用且账号未切换时提供，属于可选项 */
+          document.getElementById('change-pass-btn').hidden = !(api.useRemote && !switching);
+        } else {
+          intro.hidden = false;
+          if (api.useRemote) intro.textContent = portalIntro;
+        }
+        nav.updateAccount();
+      }
+      let pendingOldPassword = '';
+      /* 密码修改是可选操作：不阻断登录，用户想改时才进入此表单 */
+      function showChange() {
+        changeForm.reset();
+        hideAllPasswords();
+        form.hidden = true;
+        account.hidden = true;
+        changeForm.hidden = false;
+        intro.hidden = false;
+        document.getElementById('login-title').textContent = '修改密码';
+        intro.textContent = '修改密码需要验证当前密码；也可以取消，继续使用当前密码。';
+        setFeedback(status);
+        document.getElementById('old-pass').value = pendingOldPassword;
+        (pendingOldPassword ? document.getElementById('new-pass') : document.getElementById('old-pass')).focus();
+      }
+      document.getElementById('change-pass-btn').onclick = () => showChange();
+      document.getElementById('change-cancel').onclick = () => {
+        changeForm.hidden = true;
+        setFeedback(status);
+        showAccount();
+        document.getElementById('change-pass-btn').focus();
+      };
+      changeForm.onsubmit = async (event) => {
+        event.preventDefault();
+        const old = document.getElementById('old-pass').value;
+        const a = document.getElementById('new-pass').value;
+        const b = document.getElementById('new-pass2').value;
+        if (!old) { setFeedback(status, '请输入当前密码。', 'error'); document.getElementById('old-pass').focus(); return; }
+        if (a !== b) { setFeedback(status, '两次输入的新密码不一致。', 'error'); document.getElementById('new-pass2').focus(); return; }
+        const btn = document.getElementById('change-btn');
+        btn.disabled = true;
+        setFeedback(status, '正在保存新密码…', 'busy');
+        try {
+          await api.changeOwnPassword(old, a);
+          pendingOldPassword = '';
+          setFeedback(status, '密码已更新。', 'ok');
+          changeForm.hidden = true;
+          showAccount();
+        } catch (e) {
+          setFeedback(status, '修改失败：' + e.message, 'error');
+        } finally { btn.disabled = false; }
+      };
+      const conflictDialog = document.getElementById('device-conflict');
+      const conflictList = document.getElementById('device-conflict-list');
+      function confirmDeviceConflict(conflicts, more) {
+        conflictList.replaceChildren();
+        conflicts.forEach((item) => {
+          const li = document.createElement('li');
+          const device = document.createElement('span');
+          device.className = 'device-conflict-device';
+          device.textContent = item.deviceLabel || '未知设备';
+          const time = document.createElement('time');
+          time.dateTime = item.loginAt || '';
+          const stamp = Date.parse(item.loginAt);
+          time.textContent = Number.isFinite(stamp)
+            ? '登录于 ' + new Date(stamp).toLocaleString('zh-CN', { hour12: false })
+            : '登录时间未知';
+          li.append(device, time);
+          conflictList.append(li);
+        });
+        if (more > 0) {
+          const li = document.createElement('li');
+          li.className = 'device-conflict-more';
+          li.textContent = '另有 ' + more + ' 个旧设备未显示';
+          conflictList.append(li);
+        }
+        conflictDialog.returnValue = '';
+        return new Promise((resolve) => {
+          conflictDialog.onclose = () => resolve(conflictDialog.returnValue === 'confirm');
+          conflictDialog.showModal();
+        });
+      }
+      async function performLogin(replaceSessions) {
+        const submit = document.getElementById('login-btn');
+        submit.disabled = true;
+        setFeedback(status, '正在登录…', 'busy');
+        try {
+          /* 设备号存 localStorage：同一浏览器各标签页共用一台设备，
+             否则新标签页登录会被服务端当成“另一台设备”，确认接管后把原标签页顶下线。 */
+          if (!localStorage.getItem('ai-device-id')) {
+            localStorage.setItem('ai-device-id', 'browser-' + Math.random().toString(36).slice(2, 10));
+          }
+          const deviceId = localStorage.getItem('ai-device-id');
+          const user = await api.login(
+            document.getElementById('user-id').value.trim(),
+            pass.value,
+            deviceId,
+            requestedPortal,
+            replaceSessions
+          );
+          pendingOldPassword = pass.value;
+          /* 初始密码不再强制修改，直接进入工作台；需要时可从账号页主动修改 */
+          location.replace(safeNext(user));
+        } catch (e) {
+          if (!replaceSessions && e && e.code === 'DEVICE_CONFLICT') {
+            const accepted = await confirmDeviceConflict(
+              Array.isArray(e.conflicts) ? e.conflicts : [], Number(e.more) || 0
+            );
+            if (accepted) {
+              await performLogin(true);
+              return;
+            }
+            setFeedback(status, '已取消登录，请确认是否继续使用原设备。', 'warn');
+            pass.focus();
+            return;
+          }
+          setFeedback(status, '登录失败：' + e.message, 'error');
+          pass.focus();
+        } finally {
+          submit.disabled = false;
+        }
+      }
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const field = document.getElementById('user-id');
+        if (!field.value.trim()) { setFeedback(status, '请输入账号。', 'error'); field.focus(); return; }
+        await performLogin(false);
+      };
+      logout.onclick = async () => {
+        logout.disabled = true;
+        setFeedback(status, '正在退出…', 'busy');
+        try {
+          const revoked = await api.logout();
+          pendingOldPassword = '';
+          showAccount();
+          pass.value = '';
+          hideAllPasswords();
+          setFeedback(status, revoked ? '已退出登录。' : '已退出当前浏览器。服务端暂时未确认退出。', revoked ? 'ok' : 'warn');
+          document.getElementById('user-id').focus();
+        } finally { logout.disabled = false; }
+      };
+      showAccount();
+      /* 站内改密成功后跳回本页，明确告知用新密码登录 */
+      if (params.get('passwordChanged')) setFeedback(status, '密码已修改，请使用新密码登录。', 'ok');
+    })();
+  </script>
+</body>
+</html>

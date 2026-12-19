@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>我的成绩 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="css/site.css" />
+  <script src="js/content-shield.js"></script>
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container">
+    <div class="page-head"><h1>我的成绩</h1><p>查看已公布的成绩、交卷记录和复习建议。</p></div>
+    <section class="card">
+      <div class="spread"><h2>最近一次成绩</h2><span class="small muted" id="score-meta" role="status">正在读取成绩…</span></div>
+      <div class="metric-grid" id="latest-scores" hidden>
+        <div class="metric"><div class="value" id="raw-score">—</div><div class="name">卷面分（满分 <span id="full-score">—</span>）</div></div>
+        <div class="metric"><div class="value" id="report-score">—</div><div class="name">报告分</div></div>
+        <div class="metric"><div class="value" id="wrong-count">—</div><div class="name">错题数</div></div>
+        <div class="metric"><div class="value" id="unanswered-count">—</div><div class="name">未答题数</div></div>
+      </div>
+      <div class="row" id="result-action" hidden></div>
+      <p class="small muted" id="scoring-note" hidden>标准卷的报告分最高为 120 分。</p>
+      <p class="small muted" id="analysis-note" hidden></p>
+    </section>
+    <section class="card" id="result-modules" hidden>
+      <h2>模块得分率</h2>
+      <div id="module-bars"></div>
+    </section>
+    <div class="card result-detail" id="result-student-content">
+      <section class="result-panel">
+        <div class="spread result-section-head"><h2>下一步复习</h2><a class="text-link" href="practice.html?mode=wrong">打开错题本</a></div>
+        <div id="recommend-list"></div>
+      </section>
+      <section class="result-panel">
+        <div class="spread result-section-head"><h2>考试记录</h2><a class="text-link" href="practice.html?mode=history">做题记录</a></div>
+        <div class="table-wrap result-history" tabindex="0" role="region" aria-label="考试记录">
+          <table>
+            <thead><tr><th>场次</th><th class="num">卷面</th><th class="num">报告</th><th>状态</th><th>回执编号</th></tr></thead>
+            <tbody id="history-body"><tr><td colspan="5">正在读取记录…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="small muted scroll-hint">表格较宽，可左右滑动查看完整列。</p>
+      </section>
+    </div>
+    <dialog id="student-appeal" aria-labelledby="appeal-title">
+      <form id="student-appeal-form">
+        <h2 id="appeal-title">成绩复核</h2>
+        <div id="my-appeals"></div>
+        <label class="field"><span class="label">题目</span><select id="appeal-question" required></select></label>
+        <label class="field"><span class="label">复核理由</span><textarea id="appeal-reason" rows="3" maxlength="500" required></textarea></label>
+        <p class="inline-status" id="appeal-status" role="status"></p>
+        <div class="row"><button class="btn primary" id="appeal-submit" type="submit">提交复核</button>
+          <button class="btn" type="button" id="appeal-close">关闭</button></div>
+      </form>
+    </dialog>
+  </main>
+  <div id="site-footer"></div>
+  <script src="js/session-boot.js"></script>
+  <script src="data/catalog.js"></script>
+  <script src="data/demo.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/exam-drafts.js"></script>
+  <script>
+    (async function () {
+      const d = window.APP_DATA, core = window.AICore, api = window.PlatformAPI, esc = core.escapeHtml;
+      const get = id => document.getElementById(id);
+      const sid = api.currentUserId() || 'S001';
+      const formatDate = value => value ? new Date(value).toLocaleString('zh-CN') : '';
+      function link(label, href) {
+        const a = document.createElement('a');
+        a.className = 'btn primary';
+        a.textContent = label;
+        a.href = href;
+        get('result-action').append(a);
+        get('result-action').hidden = false;
+      }
+      if (api.useRemote && !api.currentUserId()) {
+        get('score-meta').textContent = '登录后可查看个人成绩和考试记录。';
+        get('result-student-content').hidden = true;
+        link('登录查看', window.PlatformNav.loginHref());
+        return;
+      }
+      /* 教师/管理员没有个人成绩：直接引导到工作台，避免连发四个必然 403 的学生接口。 */
+      if (api.useRemote && window.PlatformNav.isStaff(api.currentUser())) {
+        get('score-meta').textContent = '教师账号不累计个人成绩，场次与班级成绩请在工作台查看。';
+        get('result-student-content').hidden = true;
+        get('result-modules').hidden = true;
+        link('进入教师工作台', 'admin/index.html');
+        return;
+      }
+
+      const [records, mistakes] = await Promise.allSettled([api.getMyHistory(sid), api.getWrong(sid)]);
+      const rows = records.status === 'fulfilled' ? [
+        ...records.value.exams.map(h => ({ ...h, type: h.name, exam: true })),
+        ...records.value.mock.map(h => ({ ...h, type: h.paper_id === 'sample26' ? '2026 统测演示样卷' : '个人整卷模考' }))
+      ].sort((a, b) => (b.locked_at || b.started_at || '').localeCompare(a.locked_at || a.started_at || '')) : [];
+      get('history-body').innerHTML = rows.map(h => {
+        /* 重新抽题后旧卷已由服务端标记为「已放弃」，不能再按“无分数 = 进行中”显示。 */
+        const mockStatus = { '已放弃': '已结束', '已锁卷': '已交卷', '已评分': '已出分' }[h.status] || '进行中';
+        const status = h.exam ? (h.statusText || h.status) : (h.raw_score != null ? '已出分' : mockStatus);
+        const appeal = h.exam && h.analysisVisible && api.useRemote
+          ? '<br><button class="text-link" type="button" data-appeal="' + esc(h.id) + '">成绩复核</button>' : '';
+        let pending = 0;
+        if (h.receipt_no) {
+          try { pending = window.ExamDrafts.read(h.id).length; } catch { /* 本机存储可能受限 */ }
+        }
+        const draft = pending ? '<br><span class="small bad">本机还有 ' + pending + ' 题未确认，请向监考教师说明考试场次及交卷时间。</span>' : '';
+        return '<tr><td><strong>' + esc(h.type) + '</strong><br><span class="small muted">' + esc(formatDate(h.started_at || h.locked_at)) + '</span>' + draft + '</td>'
+          + '<td class="num">' + (h.raw_score ?? '—') + '</td><td class="num">' + (h.report_score ?? '—') + '</td><td>' + esc(status) + appeal + '</td>'
+          + '<td class="receipt-cell">' + (h.receipt_no ? esc(h.receipt_no) : '—') + '</td></tr>';
+      }).join('') || '<tr><td colspan="5">' + (records.status === 'fulfilled' ? '暂无考试记录。' : '暂时无法读取考试记录。') + '</td></tr>';
+
+      const appealDialog = get('student-appeal');
+      const appealForm = get('student-appeal-form');
+      const appealStatus = get('appeal-status');
+      const appealSubmit = get('appeal-submit');
+      const appealQuestion = get('appeal-question');
+      let appealAttempt = null;
+      function showAppeals(items) {
+        const list = get('my-appeals');
+        list.replaceChildren(...items.map(item => {
+          const p = document.createElement('p');
+          const name = [...appealQuestion.options].find(option => option.value === item.question_id)?.textContent || '该题';
+          p.textContent = name + ' · ' + (item.decision || item.status) + ' · ' + item.reason;
+          return p;
+        }));
+      }
+      get('appeal-close').onclick = () => appealDialog.close();
+      get('history-body').onclick = async event => {
+        const btn = event.target.closest('[data-appeal]');
+        if (!btn) return;
+        const row = rows.find(h => h.id === btn.dataset.appeal);
+        if (!row) return;
+        appealAttempt = row.id;
+        appealForm.reset();
+        appealQuestion.replaceChildren();
+        showAppeals([]);
+        appealSubmit.disabled = true;
+        appealStatus.textContent = '正在读取本场题目…';
+        appealDialog.showModal();
+        try {
+          const [paper, items] = await Promise.all([api.getExamPaper(row.session_id), api.getOwnAppeals(row.id)]);
+          if (!appealDialog.open || appealAttempt !== row.id) return;
+          appealQuestion.replaceChildren(new Option('请选择题目', ''), ...paper.questions.map((q, i) =>
+            new Option('第 ' + (i + 1) + ' 题 · ' + core.cleanStem(q.stem).slice(0, 36), q.id)));
+          showAppeals(items);
+          appealStatus.textContent = '复核记录与处理结果在这里查看。';
+          appealSubmit.disabled = false;
+        } catch (err) {
+          if (appealAttempt === row.id) appealStatus.textContent = '读取失败：' + err.message;
+        }
+      };
+      appealForm.onsubmit = async event => {
+        event.preventDefault();
+        const id = appealAttempt;
+        const reason = get('appeal-reason').value.trim();
+        if (!reason) { appealStatus.textContent = '请填写复核理由。'; return; }
+        appealSubmit.disabled = true;
+        try {
+          await api.submitAppeal(id, appealQuestion.value, reason);
+          if (appealAttempt !== id) return;
+          appealStatus.textContent = '复核已登记。';
+          get('appeal-reason').value = '';
+          showAppeals(await api.getOwnAppeals(id));
+        } catch (err) { appealStatus.textContent = '提交未确认：' + err.message; }
+        finally { if (appealAttempt === id) appealSubmit.disabled = false; }
+      };
+
+      let last = null;
+      if (!api.useRemote) {
+        try { last = JSON.parse(localStorage.getItem('ai-platform-last-score') || 'null'); } catch { /* 旧记录损坏 */ }
+      } else {
+        const latest = rows.find(h => h.raw_score != null);
+        if (latest) {
+          /* 保留原始字段：后面判断解析是否开放要用 analysisVisible / analysis_visible_at。 */
+          last = { ...latest, raw: latest.raw_score, report: latest.report_score, full: latest.full_score };
+          get('score-meta').textContent = latest.type + (formatDate(latest.locked_at || latest.started_at) ? ' · ' + formatDate(latest.locked_at || latest.started_at) : '');
+          try {
+            const detail = latest.exam ? await api.getAttempt(latest.id, sid) : await api.getMock(latest.id);
+            if (detail.report) last = { ...detail.report, ...last };
+          } catch { /* 已公布的分数仍然可读 */ }
+        }
+      }
+      if (last) {
+        if (!api.useRemote) get('score-meta').textContent = '当前浏览器的演示记录';
+        get('latest-scores').hidden = false;
+        get('raw-score').textContent = last.raw;
+        get('report-score').textContent = last.report ?? '—';
+        get('full-score').textContent = last.full ?? '—';
+        get('wrong-count').textContent = last.wrongCount ?? '—';
+        get('unanswered-count').textContent = last.unanswered ?? '—';
+        get('scoring-note').hidden = last.report == null;
+        /* 提前交卷：分数可以先看，但答案与解析按原定结束时间开放，这里必须说清楚，避免学生以为系统丢了数据。 */
+        const analysisNote = get('analysis-note');
+        if (last.exam && last.analysisVisible === false) {
+          const openAt = formatDate(last.analysis_visible_at || last.end_at);
+          analysisNote.hidden = false;
+          analysisNote.textContent = '已提前交卷：错题与逐题解析将在本场原定结束'
+            + (openAt ? '（' + openAt + '）' : '') + '后开放，届时可在下方「考试记录」中查看。';
+        } else {
+          analysisNote.hidden = true;
+        }
+        if (last.moduleStats && Object.keys(last.moduleStats).length) {
+          get('result-modules').hidden = false;
+          get('module-bars').innerHTML = d.modules.filter(m => last.moduleStats[m.id]).map(m => {
+            const s = last.moduleStats[m.id], rate = Math.max(0, Math.min(100, Number(s.rate) || 0));
+            return '<div class="bar-row"><span>' + esc(m.name) + '</span><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:'
+              + rate + '%"></div></div><span class="right">' + esc(s.earned) + '/' + esc(s.full) + ' · ' + rate + '%</span></div>';
+          }).join('');
+        }
+      } else {
+        get('score-meta').textContent = records.status === 'rejected' ? '暂时无法读取成绩。' : rows.length ? '暂无已公布成绩。' : '暂无成绩。';
+        link(records.status === 'rejected' ? '重新读取' : '前往练习', records.status === 'rejected' ? 'result.html' : 'practice.html');
+      }
+      const recommendations = mistakes.status === 'fulfilled' ? core.recommend(mistakes.value, d.questionById, d.pointById) : [];
+      get('recommend-list').innerHTML = recommendations.length
+        ? '<ul class="result-recommendations">' + recommendations.map(r =>
+          '<li><a href="practice.html?point=' + encodeURIComponent(r.pointId) + '">' + esc(r.name) + '</a></li>'
+        ).join('') + '</ul>'
+        : '<p class="muted">' + (mistakes.status === 'fulfilled' ? '暂无错题记录。' : '暂时无法读取错题。') + '</p>';
+    })();
+  </script>
+</body>
+</html>

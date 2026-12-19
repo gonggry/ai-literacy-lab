@@ -1,0 +1,49 @@
+/* 设计令牌：颜色、字体、字阶、间距、形状。
+   旧变量名（--bg/--card/--navy/--blue/--tint 等）保留为别名，
+   以便 css/knowledge.css 等历史样式表自动跟随新配色。 */
+:root {
+  color-scheme: light;
+
+  /* 底色与文字 */
+  --paper: #fafaf7;          /* 纸白页面底 */
+  --card: #ffffff;           /* 正文面 */
+  --ink: #17231c;            /* 一级文字 */
+  --muted: #4a574e;          /* 二级文字 */
+  --faint: #647268;          /* 三级文字 / 标签 */
+  --line: #e2e5dd;           /* 细线 */
+  --line-strong: #c9d0c5;    /* 控件描边 */
+
+  /* 校色墨绿 */
+  --g900: #05301c;
+  --g800: #0a4128;           /* 主操作、深色区块 */
+  --g700: #0f5836;           /* 链接、选中、进度 */
+  --g600: #1a6e48;
+  --g100: #e7f0e6;           /* 淡绿底 */
+  --g050: #f2f7f0;           /* 悬停底 */
+
+  /* 状态色（仅三种语义） */
+  --ok: #1e6b45;  --ok-soft: #e7f0e6;
+  --warn: #8a5a12; --warn-soft: #f6eedc;
+  --bad: #9b3a29;  --bad-soft: #f8ece9;
+  --gold: #9c7b3c;           /* 当前所在 / 成绩等级 */
+
+  /* 字体：中文衬线族按“自托管子集 → 本机思源/苹方宋体 → Windows 宋体 → 通用 serif”排序，
+     末位保留 serif 而非 sans-serif，保证缺字时仍落到衬线体，不会掉成黑体。 */
+  --serif: "Noto Serif SC Web", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", "SimSun", "NSimSun", "宋体", Georgia, "Times New Roman", serif;
+  --sans: "Noto Sans SC Web", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "Source Han Sans CN", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "微软雅黑", system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+
+  /* 形状与节奏 */
+  --radius: 2px;
+  --gutter: clamp(20px, 3.4vw, 44px);
+  --maxw: 1180px;
+  --header-height: 101px;
+
+  /* 兼容旧样式表的别名 */
+  --bg: var(--paper);
+  --navy: var(--g800);
+  --blue: var(--g700);
+  --blue-hover: var(--g900);
+  --tint: var(--g050);
+  --control-line: var(--line-strong);
+}

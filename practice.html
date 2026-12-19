@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>自由练习 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="css/site.css" />
+  <script src="js/content-shield.js"></script>
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>自由练习</h1>
+      <p>按考点练习、按标准卷比例随机组卷模考，或回到错题本继续复习。</p>
+    </div>
+
+    <div class="tabs practice-tabs">
+      <button class="tab active" data-mode="practice">专项练习</button>
+      <button class="tab" data-mode="mock">个人整卷模考</button>
+      <button class="tab" data-mode="wrong">错题巩固</button>
+      <button class="tab" data-mode="history">做题记录</button>
+    </div>
+
+    <section class="card" id="setup-card">
+      <h2>练习设置</h2>
+      <div class="grid grid-4">
+        <div><label class="label" for="module-select">模块</label><select id="module-select"></select></div>
+        <div><label class="label" for="point-select">考点</label><select id="point-select"></select></div>
+        <div><label class="label" for="type-select">题型</label><select id="type-select"><option value="">全部题型</option><option value="single">单项选择题</option><option value="multiple">多项选择题</option><option value="judgment">判断题</option><option value="case">案例分析题</option></select></div>
+        <div>
+          <label class="label" for="count-select">题量</label>
+          <select id="count-select">
+            <option value="5">5 题</option>
+            <option value="10" selected>10 题</option>
+            <option value="20">20 题</option>
+            <option value="30">30 题</option>
+            <option value="50">50 题</option>
+            <option value="100">100 题</option>
+            <option value="135">135 题（整卷）</option>
+            <option value="custom">自定义…</option>
+          </select>
+          <label for="count-custom" id="count-custom-label" class="label small" hidden>自定义题量</label>
+          <input id="count-custom" class="count-custom" type="number" min="1" max="135" step="1" placeholder="输入 1–135" inputmode="numeric" hidden />
+        </div>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn primary" id="start-btn">开始练习</button>
+        <span class="small muted" id="pool-hint" role="status" hidden></span>
+      </div>
+      <div class="notice" id="mode-note" style="margin-top:14px"></div>
+      <p class="inline-status muted" id="practice-status" role="status"></p>
+    </section>
+
+    <section class="card" id="quiz-card" style="display:none">
+      <div class="spread quiz-heading"><h2 id="quiz-title" tabindex="-1">专项练习</h2><span class="small muted" id="quiz-progress"></span></div>
+      <progress class="progress-track" id="quiz-track" aria-label="当前练习题号" value="0" max="1"></progress>
+      <div id="quiz-body"></div>
+    </section>
+
+    <section class="card" id="result-card" style="display:none">
+      <h2 id="result-title" tabindex="-1">本次结果</h2><div id="result-body"></div>
+    </section>
+
+    <section class="card" id="wrong-card" hidden>
+      <div class="wrong-head">
+        <div>
+          <h2>错题本</h2>
+          <p class="small muted" id="wrong-summary" hidden></p>
+        </div>
+        <button class="btn primary" id="wrong-practice" type="button" disabled hidden>错题专项练习</button>
+      </div>
+      <p class="inline-status muted" id="wrong-status" role="status"></p>
+      <div class="record-content" id="wrong-list"></div>
+      <button class="btn" type="button" id="wrong-more" hidden>加载更多错题</button>
+    </section>
+
+    <section class="card" id="history-card" hidden>
+      <div class="wrong-head">
+        <div>
+          <h2>做题记录</h2>
+          <p class="small muted" id="history-summary" hidden></p>
+        </div>
+        <a class="btn" id="history-open-wrong" href="practice.html?mode=wrong" hidden>打开错题本</a>
+      </div>
+      <div class="wrong-filters" id="history-filters" role="group" aria-label="作答记录筛选" hidden>
+        <button class="chip active" type="button" data-filter="all" aria-pressed="true">全部 <span id="count-all">0</span></button>
+        <button class="chip" type="button" data-filter="wrong" aria-pressed="false">错题 <span id="count-wrong">0</span></button>
+        <button class="chip" type="button" data-filter="correct" aria-pressed="false">已答对 <span id="count-correct">0</span></button>
+      </div>
+      <p class="inline-status muted" id="history-status" role="status"></p>
+      <div class="record-content" id="history-list"></div>
+      <button class="btn" type="button" id="history-more" hidden>加载更多记录</button>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="js/session-boot.js"></script>
+  <script src="data/catalog.js"></script>
+  <script src="data/demo.js"></script>
+  <script src="data/paper.js"></script>
+  <script src="data/learning.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/history-view.js"></script>
+  <script>
+    (function () {
+      const d = window.APP_DATA;
+      const api = window.PlatformAPI;
+      const { setFeedback, confirmAction } = window.PlatformNav;
+      const { escapeHtml: esc, questionTypeLabel, cleanStem } = window.AICore;
+      const state = { mode: 'practice', sessionId: null, questions: [], index: 0, busy: false };
+      const setup = document.getElementById('setup-card');
+      const quiz = document.getElementById('quiz-card');
+      const result = document.getElementById('result-card');
+      const filters = setup.querySelector('.grid');
+      const startButton = document.getElementById('start-btn');
+      const poolHint = document.getElementById('pool-hint');
+      const status = document.getElementById('practice-status');
+      const tabs = [...document.querySelectorAll('[data-mode]')];
+      const needsLogin = api.useRemote && !api.currentUserId();
+      const moduleSelect = document.getElementById('module-select');
+      const pointSelect = document.getElementById('point-select');
+      const countSelect = document.getElementById('count-select');
+      const countCustom = document.getElementById('count-custom');
+
+      moduleSelect.innerHTML = '<option value="">全部模块</option>' + d.modules.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
+      const params = new URLSearchParams(location.search);
+      const typeSelect = document.getElementById('type-select');
+      if ([...typeSelect.options].some(option => option.value === params.get('type'))) typeSelect.value = params.get('type');
+      if (params.get('point')) {
+        const point = d.pointById(params.get('point'));
+        if (point) moduleSelect.value = point.moduleId;
+      }
+
+      function renderPoints(initial = false) {
+        const mid = moduleSelect.value;
+        const points = mid ? d.moduleById(mid).points : d.modules.flatMap((m) => m.points.map((p) => ({ ...p, moduleId: m.id })));
+        pointSelect.innerHTML = '<option value="">全部考点</option>' + points.map((p) => `<option value="${p.id}">${p.title}</option>`).join('');
+        if (initial === true && d.pointById(params.get('point'))) pointSelect.value = params.get('point');
+        updatePoolHint();
+      }
+      const caseOnly = () => typeSelect.value === 'case';
+      const quantity = n => caseOnly() ? `${Math.floor(n / 5)} 组（${n} 题）` : `${n} 题`;
+      const practiceFilters = () => ({
+        type: typeSelect.value || null, moduleId: moduleSelect.value || null,
+        pointId: pointSelect.value || null, excludeId: params.get('exclude'), count: practiceCount()
+      });
+
+      /* BUG-07：平时不显示题量，只有题池不足以满足申请题量时才提示实际可组题数，避免静默截断。 */
+      let poolSeq = 0;
+      let poolTimer = null;
+      function updatePoolHint() {
+        poolHint.hidden = state.mode !== 'practice' || needsLogin;
+        startButton.disabled = state.busy;
+        clearTimeout(poolTimer);
+        if (poolHint.hidden || state.busy) return;
+        if (practiceCount() === null) {
+          poolHint.textContent = caseOnly() ? '每组 5 题，请填写 5–135 之间的 5 的倍数。' : '请填写 1–135 之间的整数。';
+          return;
+        }
+        /* BUG-08：案例按整组抽取，按考点筛选时同组其他考点的子题会一并出现，先讲清楚规则。 */
+        poolHint.textContent = caseOnly() ? '案例按整组抽取：每组 5 小题，会包含同材料下其他考点的子题。' : '';
+        const seq = ++poolSeq;
+        poolTimer = setTimeout(async () => {
+          try {
+            const r = await api.getPracticeAvailability(practiceFilters());
+            if (seq !== poolSeq) return;
+            const want = practiceCount();
+            if (want && Number.isFinite(r.available) && r.available < want) {
+              poolHint.textContent = `当前条件下题库仅可组 ${r.available} 题，将按实际题量出卷（申请 ${want} 题）。`;
+            }
+          } catch { /* 可用量查询失败不阻塞练习，抽题接口仍会兜底 */ }
+        }, 300);
+      }
+
+      async function setMode(mode) {
+        if (state.busy || mode === state.mode && state.sessionId) return;
+        if (state.sessionId && !await confirmAction({
+          title: '离开这组练习？', message: '离开后无法继续这一组。', confirmLabel: '离开练习'
+        })) return;
+        state.sessionId = null;
+        state.mode = mode;
+        /* 把当前 tab 写回地址栏：从讲解页返回时仍停在原来的练习模式 */
+        const url = new URL(location.href);
+        if (mode === 'practice') url.searchParams.delete('mode'); else url.searchParams.set('mode', mode);
+        history.replaceState(null, '', url);
+        tabs.forEach(t => {
+          const selected = t.dataset.mode === mode;
+          t.classList.toggle('active', selected);
+          t.setAttribute('aria-pressed', String(selected));
+        });
+        const mock = mode === 'mock';
+        updatePracticeNote();
+        setup.querySelector('h2').textContent = mock ? '个人整卷模考' : '练习设置';
+        setup.hidden = mode === 'wrong' || mode === 'history';
+        document.getElementById('wrong-card').hidden = mode !== 'wrong';
+        document.getElementById('history-card').hidden = mode !== 'history';
+        filters.hidden = mock;
+        quiz.style.display = result.style.display = 'none';
+        document.body.classList.remove('answering');
+        startButton.textContent = mock ? '开始个人模考' : needsLogin ? '登录后开始练习' : '开始练习';
+        setFeedback(status);
+        updatePoolHint();
+        if (mode === 'wrong' || mode === 'history') loadRecords();
+      }
+      tabs.forEach(t => { t.onclick = () => setMode(t.dataset.mode); });
+      moduleSelect.onchange = renderPoints;
+      pointSelect.onchange = updatePoolHint;
+      typeSelect.onchange = () => { updatePracticeNote(); updatePoolHint(); };
+
+      function updatePracticeNote() {
+        const mock = state.mode === 'mock';
+        const note = document.getElementById('mode-note');
+        note.textContent = mock ? '按标准卷比例从全库随机组卷 · 135 题 · 12 组案例 · 150 分 · 120 分钟。'
+          : caseOnly() ? '每组保留同一材料的 5 道题。有任一子题符合所选范围，整组即可抽中，因此也可能练到关联考点。'
+          : '混合练习按标准卷题型比例抽题。案例整组保留，完成后查看答案与解析。';
+        countCustom.min = caseOnly() ? '5' : '1';
+        countCustom.step = caseOnly() ? '5' : '1';
+        countCustom.placeholder = caseOnly() ? '输入 5 的倍数' : '输入 1–135';
+        for (const option of countSelect.options) {
+          if (option.value === 'custom') continue;
+          option.textContent = quantity(Number(option.value));
+        }
+      }
+
+      function practiceCount() {
+        if (countSelect.value !== 'custom') return Number(countSelect.value);
+        const value = countCustom.valueAsNumber;
+        return Number.isInteger(value) && value >= 1 && value <= 135 && (!caseOnly() || value % 5 === 0) ? value : null;
+      }
+
+      countSelect.onchange = () => {
+        const custom = countSelect.value === 'custom';
+        countCustom.hidden = document.getElementById('count-custom-label').hidden = !custom;
+        if (custom) countCustom.focus();
+        updatePoolHint();
+      };
+      countCustom.oninput = updatePoolHint;
+
+      async function start() {
+        if (state.mode === 'mock') { location.href = 'exam.html?mode=mock&start=1&fresh=1'; return; }
+        if (needsLogin) { location.href = window.PlatformNav.loginHref(); return; }
+        if (state.busy || state.sessionId) return;
+        const wrongMode = state.mode === 'wrong';
+        if (!wrongMode && practiceCount() === null) {
+          setFeedback(status, caseOnly() ? '案例每组 5 题，请填写 5–135 之间的 5 的倍数。' : '题量请填写 1–135 之间的整数。', 'error');
+          (countSelect.value === 'custom' ? countCustom : countSelect).focus();
+          return;
+        }
+        state.busy = startButton.disabled = true;
+        setFeedback(status, '正在抽题…', 'busy');
+        const wrongCount = records.summary.wrong || 0;
+        if (wrongMode) setFeedback(document.getElementById('wrong-status'), '正在按错题组卷…', 'busy');
+        const payload = { studentId: api.currentUserId() || 'S001', mode: state.mode,
+          ...(wrongMode ? { count: Math.min(10, Math.max(1, wrongCount)) } : practiceFilters()) };
+        try {
+          const s = await api.createPractice(payload);
+          state.questions = s.questions || s.questionIds.map((id) => d.questionById(id)).filter(Boolean);
+          if (!state.questions.length) throw new Error('没有匹配题目，请调整筛选条件。');
+          const wantedCount = practiceCount();
+          if (wantedCount && state.questions.length < wantedCount) {
+            setFeedback(status, `题库不足，本次实际 ${state.questions.length} 题（申请 ${wantedCount} 题）。`, 'warn');
+          }
+          state.sessionId = s.sessionId;
+          state.cases = s.cases || [];
+          state.index = 0;
+          document.getElementById('quiz-title').textContent = wrongMode ? '错题专项练习' : '专项练习';
+          quiz.style.display = '';
+          /* 答题进行中隐藏页脚，避免页脚随内容高度在首屏底部跳动 */
+          document.body.classList.add('answering');
+          result.style.display = 'none';
+          setup.hidden = true;
+          document.getElementById('wrong-card').hidden = true;
+          setFeedback(document.getElementById('wrong-status'));
+          renderQuestion(true);
+        } catch (e) {
+          setFeedback(wrongMode ? document.getElementById('wrong-status') : status, e.message, 'error');
+        }
+        finally { state.busy = false; updatePoolHint(); }
+      }
+
+      function startWrongPractice() {
+        if (state.busy || needsLogin || !records.summary.wrong) return;
+        state.mode = 'wrong';
+        start();
+      }
+
+      function renderQuestion(focus = false) {
+        const q = state.questions[state.index];
+        const box = document.getElementById('quiz-body');
+        const last = state.index + 1 === state.questions.length;
+        document.getElementById('quiz-progress').textContent = `第 ${state.index + 1} / ${state.questions.length} 题`;
+        const track = document.getElementById('quiz-track');
+        track.max = state.questions.length;
+        track.value = state.index + 1;
+        const c = q.caseId && (state.cases.find(item => item.id === q.caseId) || d.caseById(q.caseId));
+        const material = c ? `<div class="material"><strong>${esc(c.title)}</strong>${window.AICore.materialHtml(c.material)}</div>` : '';
+        box.innerHTML = `${material}<div class="question">
+          <div class="stem"><strong class="question-type">${esc(questionTypeLabel(q.type))}</strong><span class="stem-text">${esc(cleanStem(q.stem))}</span></div>
+          ${q.options.map((o) => `<button type="button" class="option" aria-pressed="false" data-id="${esc(o.id)}"><span class="oid">${esc(o.id)}</span><span>${esc(o.text)}</span></button>`).join('')}
+          <div class="row practice-actions">
+            <button class="btn primary" id="answer-btn" disabled>${last ? '完成练习' : '下一题'}</button>
+            <p class="inline-status muted" id="answer-status" role="status"></p>
+          </div>
+        </div>`;
+        const submit = box.querySelector('#answer-btn');
+        const answerStatus = box.querySelector('#answer-status');
+        const options = [...box.querySelectorAll('.option')];
+        let selected = [];
+        let saved = false;
+        options.forEach((el) => {
+          el.onclick = () => {
+            const id = el.dataset.id;
+            selected = q.type === 'multiple'
+              ? (selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]) : [id];
+            options.forEach(o => {
+              const active = selected.includes(o.dataset.id);
+              o.classList.toggle('selected', active);
+              o.setAttribute('aria-pressed', String(active));
+            });
+            submit.disabled = !selected.length;
+          };
+        });
+        if (focus) document.getElementById('quiz-title').focus();
+        submit.onclick = async () => {
+          if (!selected.length || state.busy) return;
+          state.busy = submit.disabled = true;
+          options.forEach(o => { o.disabled = true; });
+          try {
+            if (!saved) {
+              setFeedback(answerStatus, '正在保存答案…', 'busy');
+              await api.submitAnswer(state.sessionId, q.id, selected);
+              saved = true;
+            }
+            if (last) {
+              setFeedback(answerStatus, '正在生成本次结果…', 'busy');
+              await finish();
+            } else {
+              state.index += 1;
+              renderQuestion(true);
+            }
+          } catch (e) {
+            setFeedback(answerStatus, saved ? '结果读取失败，请重试。' : '答案保存未确认，请重试。' + (e.status && e.status < 500 ? e.message : ''), 'error');
+            submit.textContent = saved ? '重试查看结果' : '重试保存';
+            submit.disabled = false;
+            submit.focus({ preventScroll: true });
+          } finally { state.busy = false; }
+        };
+      }
+
+      function renderReview(details) {
+        const review = new Map(details.map(item => [item.id, item]));
+        const notes = (item) => item.selectedExplanations.map(({ id, text }) =>
+          `<p class="review-note"><strong>${esc(id)} 项</strong>${esc(text)}</p>`).join('');
+        return state.questions.map((q, index) => {
+          const item = review.get(q.id);
+          if (!item) return '';
+          const optionText = ids => ids.map(id => {
+            const option = q.options.find(o => o.id === id);
+            return esc(option ? `${id}. ${option.text}` : id);
+          }).join(' / ');
+          const tone = item.state === '正确' ? 'published' : item.state === '错误' ? 'stopped' : 'draft';
+          return `<li class="practice-review-item">
+            <div class="spread"><span class="small muted">第 ${index + 1} 题</span><span class="status ${tone}">${esc(item.state)} · ${item.earned} / ${item.full} 分</span></div>
+            <p class="review-stem"><strong class="question-type">${esc(questionTypeLabel(q.type))}</strong><span class="stem-text">${esc(cleanStem(q.stem))}</span></p>
+            <dl class="review-answers">
+              <dt>你的选择</dt><dd>${optionText(item.selected) || '未作答'}</dd>
+              <dt>参考答案</dt><dd>${optionText(item.correctAnswer)}</dd>
+              ${item.correctWhy || item.selectedExplanations.length ? `<dt>解析</dt><dd>${esc(item.correctWhy || '')}${notes(item)}</dd>` : ''}
+            </dl>
+          </li>`;
+        }).join('');
+      }
+
+      async function finish() {
+        const r = await api.finishPractice(state.sessionId);
+        document.getElementById('result-body').innerHTML = `
+            <div class="metric-grid practice-metrics">
+              <div class="metric"><div class="value">${r.raw} / ${r.full}</div><div class="name">得分</div></div>
+              <div class="metric"><div class="value">${r.unanswered}</div><div class="name">未答题数</div></div>
+              <div class="metric"><div class="value">${r.wrongCount}</div><div class="name">错题数</div></div>
+            </div>
+            <div class="divider"></div><h3>模块表现</h3>
+            ${Object.keys(r.moduleStats || {}).map((mid) => {
+              const s = r.moduleStats[mid];
+              return `<div class="bar-row"><span>${esc(d.moduleById(mid)?.name || mid)}</span><div class="bar-track"><div class="bar-fill" style="width:${s.rate}%"></div></div><span class="right small">${s.earned}/${s.full} · ${s.rate}%</span></div>`;
+            }).join('')}
+            <section class="practice-review" aria-labelledby="practice-review-title">
+              <h3 id="practice-review-title">答案与解析</h3>
+              <ol class="practice-review-list">${renderReview(r.review)}</ol>
+            </section>
+            <div class="divider"></div><div class="row"><button class="btn primary" id="practice-again">再练一组</button><button class="btn" id="show-wrong">查看错题</button></div>`;
+        result.style.display = '';
+        quiz.style.display = 'none';
+        document.body.classList.remove('answering');
+        state.sessionId = null;
+        document.getElementById('result-title').focus();
+        document.getElementById('practice-again').onclick = () => { setMode('practice'); startButton.focus(); };
+        document.getElementById('show-wrong').onclick = () => setMode('wrong');
+      }
+
+      const records = { items: [], filter: 'all', summary: {}, nextOffset: null, job: 0 };
+      const practiceBtn = document.getElementById('wrong-practice');
+      const historyFilters = [...document.querySelectorAll('#history-card [data-filter]')];
+      const wrongMore = document.getElementById('wrong-more');
+      const historyMore = document.getElementById('history-more');
+
+      function showHistoryFilter() {
+        for (const btn of historyFilters) {
+          const on = btn.dataset.filter === records.filter;
+          btn.classList.toggle('active', on);
+          btn.setAttribute('aria-pressed', String(on));
+        }
+      }
+
+      function renderRecords(box, more) {
+        const { summary, items, nextOffset } = records;
+        const wrong = state.mode === 'wrong';
+        document.getElementById('count-all').textContent = summary.total;
+        document.getElementById('count-wrong').textContent = summary.wrong;
+        document.getElementById('count-correct').textContent = summary.correct;
+        showHistoryFilter();
+        document.getElementById('wrong-summary').textContent = `共 ${summary.wrong} 道错题 · 已显示 ${wrong ? items.length : 0} 道`;
+        document.getElementById('history-summary').textContent = `共 ${summary.total} 道做过的题：错题 ${summary.wrong} 道，已答对 ${summary.correct} 道。${!wrong ? ' 当前已显示 ' + items.length + ' 道。' : ''}`;
+        document.getElementById(wrong ? 'wrong-summary' : 'history-summary').hidden = false;
+        practiceBtn.hidden = !wrong || !summary.wrong;
+        document.getElementById('history-filters').hidden = wrong;
+        document.getElementById('history-open-wrong').hidden = wrong;
+        practiceBtn.disabled = !summary.wrong;
+        practiceBtn.textContent = summary.wrong ? `错题专项练习（${Math.min(10, summary.wrong)} 题）` : '暂无错题可练';
+        if (!items.length) {
+          box.innerHTML = '<div class="notice">' + (summary.total ? '当前筛选下没有题目。' : '完成一组练习或模考后，可在这里复习。') + '</div>';
+        } else if (more && box.querySelector('ul')) {
+          box.querySelector('ul').insertAdjacentHTML('beforeend', items.slice(records.previousCount).map(window.AnswerHistoryView.item).join(''));
+        } else box.innerHTML = `<ul class="wrong-items">${items.map(window.AnswerHistoryView.item).join('')}</ul>`;
+        (wrong ? wrongMore : historyMore).hidden = nextOffset === null;
+      }
+
+      async function loadRecords(more = false) {
+        const wrong = state.mode === 'wrong';
+        const scope = wrong ? 'wrong' : records.filter;
+        const box = document.getElementById(wrong ? 'wrong-list' : 'history-list');
+        const button = wrong ? wrongMore : historyMore;
+        const feedback = document.getElementById(wrong ? 'wrong-status' : 'history-status');
+        const summary = document.getElementById(wrong ? 'wrong-summary' : 'history-summary');
+        function showSignIn() {
+          summary.hidden = true;
+          document.getElementById('history-filters').hidden = true;
+          document.getElementById('history-open-wrong').hidden = true;
+          practiceBtn.hidden = true;
+          button.hidden = true;
+          setFeedback(feedback);
+          const prompt = document.createElement('p');
+          prompt.className = 'small muted';
+          prompt.textContent = wrong ? '登录学生账号后可查看和复练你的错题。' : '登录学生账号后可查看你的作答记录。';
+          const login = document.createElement('a');
+          login.className = 'btn primary';
+          login.href = window.PlatformNav.loginHref('practice.html?mode=' + (wrong ? 'wrong' : 'history'));
+          login.textContent = wrong ? '登录查看错题' : '登录查看作答记录';
+          box.replaceChildren(prompt, login);
+        }
+        if (api.useRemote && (!api.currentUserId() || window.PlatformNav.isStaff(api.currentUser()))) {
+          ++records.job;
+          showSignIn();
+          return;
+        }
+        if (more && records.nextOffset === null) return;
+        const job = ++records.job;
+        const mode = state.mode;
+        const offset = more ? records.nextOffset : 0;
+        if (!more) { box.textContent = '正在读取记录…'; button.hidden = true; records.nextOffset = null; }
+        button.disabled = true;
+        setFeedback(feedback);
+        try {
+          const data = await api.getAnswerHistory(api.currentUserId() || 'S001', { filter: scope, offset, limit: 50 });
+          if (job !== records.job || state.mode !== mode) return;
+          records.previousCount = more ? records.items.length : 0;
+          records.items = more ? [...records.items, ...data.items] : data.items;
+          records.summary = data.summary;
+          records.nextOffset = data.nextOffset ?? null;
+          renderRecords(box, more);
+        } catch (e) {
+          if (job === records.job && state.mode === mode) {
+            if (api.useRemote && e.status === 401) { showSignIn(); return; }
+            setFeedback(feedback, '记录读取失败：' + e.message, 'error');
+            if (!more) {
+              const retry = document.createElement('button');
+              retry.className = 'btn sm';
+              retry.textContent = '重试读取';
+              retry.onclick = () => loadRecords();
+              box.replaceChildren(retry);
+            }
+          }
+        } finally { if (job === records.job) button.disabled = false; }
+      }
+
+      wrongMore.onclick = historyMore.onclick = () => loadRecords(true);
+      historyFilters.forEach(btn => {
+        btn.onclick = () => { records.filter = btn.dataset.filter; showHistoryFilter(); loadRecords(); };
+      });
+      practiceBtn.onclick = () => startWrongPractice();
+
+      document.getElementById('start-btn').onclick = start;
+      renderPoints(true);
+      setMode(['mock','wrong','history'].includes(params.get('mode')) ? params.get('mode') : 'practice');
+    })();
+  </script>
+</body>
+</html>

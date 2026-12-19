@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>数据快照 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="../css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container">
+    <div class="page-head">
+      <h1>数据快照</h1>
+      <p>查看自动和手动快照。校验后可下载数据库与清单，保存在独立位置。</p>
+    </div>
+    <div id="admin-tabs"></div>
+    <section class="card">
+      <div class="spread">
+        <h2>备份状态</h2>
+        <button class="btn sm primary" type="button" id="create-backup">立即备份</button>
+      </div>
+      <div class="metric-grid" id="backup-metrics"></div>
+      <p class="inline-status muted" id="backup-status" role="status"></p>
+      <p class="small muted">
+        请把数据库文件与校验清单一起保存。恢复时先用恢复脚本在新位置校验数据库，再停服切换。
+      </p>
+    </section>
+    <section class="card">
+      <h2>已有快照</h2>
+      <div class="table-wrap" role="region" aria-label="数据库快照及校验状态" tabindex="0">
+        <table class="usage-table backup-table">
+          <colgroup><col class="bk-name" /><col class="bk-size" /><col class="bk-time" /><col class="bk-status" /><col class="bk-ops" /></colgroup>
+          <thead>
+            <tr><th>文件名</th><th class="num">大小</th><th>生成时间</th><th>校验状态</th><th>操作</th></tr>
+          </thead>
+          <tbody id="backup-body"></tbody>
+        </table>
+      </div>
+      <p class="small muted scroll-hint">表格较宽，可左右滑动查看完整列。</p>
+    </section>
+    <section class="card" id="danger-zone">
+      <div class="spread">
+        <h2>危险操作</h2>
+        <button class="btn danger" id="reset-data" type="button">清空测试数据</button>
+      </div>
+      <p class="small muted">
+        清空场次、答卷、成绩、练习、错题、学习进度、使用记录与登录会话；保留账号、班级名单与题库内容。
+        执行前自动生成数据库快照，执行后不可撤销，所有账号（含当前管理员）需要重新登录。
+      </p>
+      <div class="metric-grid" id="reset-metrics"></div>
+      <p class="inline-status muted" id="reset-status" role="status"></p>
+    </section>
+  </main>
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <form id="reset-form">
+      <h2 id="reset-title">清空测试数据</h2>
+      <p class="small muted" id="reset-warning"></p>
+      <label class="field"><span class="label">管理员密码</span><input id="reset-password" type="password" autocomplete="current-password" required /></label>
+      <label class="field"><span class="label">输入「清空测试数据」以确认</span><input id="reset-confirm" type="text" autocomplete="off" required /></label>
+      <div class="row"><button class="btn danger" type="submit" id="reset-submit">确认清空</button><button class="btn" type="button" id="cancel-reset">取消</button></div>
+    </form>
+  </dialog>
+  <div id="site-footer"></div>
+  <script src="../js/session-boot.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/admin-tabs.js"></script>
+  <script>
+    (function () {
+      const api = window.PlatformAPI;
+      const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const body = document.getElementById('backup-body');
+      const metrics = document.getElementById('backup-metrics');
+      const status = document.getElementById('backup-status');
+      const button = document.getElementById('create-backup');
+      let working = false;
+
+      const size = (bytes) => {
+        const n = Number(bytes) || 0;
+        if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+        if (n >= 1024) return Math.round(n / 1024) + ' KB';
+        return n + ' B';
+      };
+      const when = (iso) => {
+        if (!iso) return '—';
+        const d = new Date(iso);
+        return Number.isFinite(d.getTime()) ? d.toLocaleString('zh-CN', { hour12: false }) : '—';
+      };
+      const rel = (iso) => {
+        if (!iso) return '尚未备份';
+        const diff = Date.now() - new Date(iso).getTime();
+        if (!(diff >= 0)) return when(iso);
+        if (diff < 60000) return '刚刚';
+        if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+        if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+        return Math.floor(diff / 86400000) + ' 天前';
+      };
+      const setStatus = (text, kind) => {
+        status.textContent = text || '';
+        status.className = 'inline-status ' + (kind ? 'status ' + kind : 'muted');
+      };
+
+      function render(data) {
+        const items = data.items || [];
+        metrics.innerHTML = [
+          [items.length, '已有快照', '按时间从新到旧'],
+          [data.keep, '保留上限', '超出后自动清理最旧'],
+          [data.enabled ? data.intervalHours + ' 小时' : '已关闭', '自动间隔', data.enabled ? '重启后自动补齐' : '仍可手动备份'],
+          [rel(data.lastAt), '最近一次', data.lastAt ? when(data.lastAt) : '尚无快照']
+        ].map(([value, name, note]) =>
+          `<div class="metric"><div class="value">${esc(value)}</div><div class="name">${esc(name)}</div><div class="small muted">${esc(note)}</div></div>`).join('');
+
+        if (!items.length) {
+          body.innerHTML = '<tr><td colspan="5" class="muted">还没有快照，可以点击「立即备份」。</td></tr>';
+          return;
+        }
+        const checks = { created: '生成时校验通过 · 待复验', checked: '本次校验通过', changed: '文件已变化 · 请校验',
+          invalid: '校验失败', unverified: '缺少有效清单' };
+        body.innerHTML = items.map((item) => `<tr>
+          <td><code>${esc(item.name)}</code></td>
+          <td class="num">${esc(size(item.bytes))}</td>
+          <td>${esc(when(item.at))}</td>
+          <td>${esc(checks[item.status] || '待校验')}${item.checkedAt ? '<br><span class="small muted">' + esc(when(item.checkedAt)) + '</span>' : ''}</td>
+          <td><div class="row backup-actions">
+            <button class="btn sm" type="button" data-file="${esc(item.name)}" data-action="verify">校验</button>
+            <button class="btn sm" type="button" data-file="${esc(item.name)}" data-action="database">下载数据库</button>
+            <button class="btn sm" type="button" data-file="${esc(item.name)}" data-action="manifest">下载清单</button>
+          </div></td>
+        </tr>`).join('');
+      }
+
+      async function load() {
+        try {
+          render(await api.getBackups());
+        } catch (err) {
+          body.innerHTML = `<tr><td colspan="5" class="muted">${esc(err.message || '读取失败')}</td></tr>`;
+          setStatus('读取快照列表失败：' + (err.message || '未知错误'), 'danger');
+        }
+      }
+
+      button.addEventListener('click', async () => {
+        if (working) return;
+        working = button.disabled = true;
+        setStatus('正在生成快照，请稍候…');
+        try {
+          const result = await api.createBackup();
+          await load();
+          setStatus(`已生成 ${result.snapshot.name}（${size(result.snapshot.bytes)}）`, 'ok');
+        } catch (err) {
+          setStatus('备份失败：' + (err.message || '未知错误'), 'danger');
+        } finally {
+          working = button.disabled = false;
+        }
+      });
+
+      body.addEventListener('click', async event => {
+        const target = event.target.closest('button[data-action]');
+        if (!target || working) return;
+        const { file, action } = target.dataset;
+        working = button.disabled = target.disabled = true;
+        setStatus(action === 'verify' ? '正在核对快照与清单…' : '正在校验并准备下载…');
+        try {
+          if (action === 'verify') {
+            await api.verifyBackup(file);
+            await load();
+            setStatus(file + ' 已通过本次校验。', 'ok');
+          } else {
+            const blob = await api.downloadBackup(file, action);
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = action === 'database' ? file : file.replace(/\.db$/, '.manifest.json');
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 3000);
+            await load();
+            setStatus('下载已开始，请将数据库与清单一起保存。', 'ok');
+          }
+        } catch (err) {
+          await load();
+          setStatus(err.message || '操作未完成，请重试。', 'danger');
+        } finally { working = button.disabled = target.disabled = false; }
+      });
+
+      /* 危险区：清空测试数据。先读统计，再要求密码 + 确认词，服务端会再校验一次并先做快照。 */
+      const resetButton = document.getElementById('reset-data');
+      const resetDialog = document.getElementById('reset-dialog');
+      const resetMetrics = document.getElementById('reset-metrics');
+      const resetStatus = document.getElementById('reset-status');
+      const resetWarning = document.getElementById('reset-warning');
+      const resetForm = document.getElementById('reset-form');
+      const resetSubmit = document.getElementById('reset-submit');
+      const resetPassword = document.getElementById('reset-password');
+      const resetConfirm = document.getElementById('reset-confirm');
+      let summary = null, resetting = false;
+      const setReset = (text, kind) => {
+        resetStatus.textContent = text || '';
+        resetStatus.className = 'inline-status ' + (kind ? 'status ' + kind : 'muted');
+      };
+      const resetTotal = (data) => (data.tables || []).reduce((sum, item) => sum + item.rows, 0);
+
+      async function loadSummary() {
+        try {
+          summary = await api.getTestDataSummary();
+          const dirty = summary.tables.filter(item => item.rows > 0);
+          resetMetrics.innerHTML = [
+            [summary.total, '待清理记录', dirty.length ? dirty.slice(0, 3).map(item => `${item.table} ${item.rows}`).join(' · ') + (dirty.length > 3 ? ` 等 ${dirty.length} 张表` : '') : '当前已是干净状态'],
+            [summary.keep.students, '保留学生', '账号与班级名单不动'],
+            [summary.keep.teachers + summary.keep.admins, '保留管理账号', '管理员与教师账号不动'],
+            [summary.keep.questions, '保留题目', '题库与考点内容不动']
+          ].map(([value, name, note]) =>
+            `<div class="metric"><div class="value">${esc(value)}</div><div class="name">${esc(name)}</div><div class="small muted">${esc(note)}</div></div>`).join('');
+        } catch (err) {
+          resetMetrics.innerHTML = '';
+          setReset('读取待清理数据失败：' + (err.message || '未知错误'), 'danger');
+        }
+      }
+
+      resetButton.addEventListener('click', async () => {
+        if (resetting) return;
+        await loadSummary();
+        const total = summary ? resetTotal(summary) : 0;
+        resetWarning.textContent = `将清空 ${total} 条业务数据：场次、答卷、成绩、练习、错题、学习进度、使用记录与登录会话。`
+          + `账号（学生 ${summary?.keep.students ?? 0}、教师 ${summary?.keep.teachers ?? 0}、管理员 ${summary?.keep.admins ?? 0}）、班级名单与 ${summary?.keep.questions ?? 0} 道题目会保留。`
+          + '执行前自动备份，执行后不可撤销，并需要重新登录。';
+        resetPassword.value = '';
+        resetConfirm.value = '';
+        resetConfirm.setCustomValidity('');
+        resetDialog.showModal();
+        resetPassword.focus();
+      });
+      document.getElementById('cancel-reset').onclick = () => resetDialog.close();
+      resetConfirm.oninput = () => resetConfirm.setCustomValidity('');
+      resetForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (resetting) return;
+        if (resetConfirm.value.trim() !== '清空测试数据') {
+          resetConfirm.setCustomValidity('请完整输入「清空测试数据」');
+          resetConfirm.reportValidity();
+          return;
+        }
+        resetting = resetSubmit.disabled = true;
+        setReset('正在备份并清空，请稍候…');
+        try {
+          const result = await api.resetTestData({
+            adminPassword: resetPassword.value,
+            confirmText: resetConfirm.value.trim()
+          });
+          const total = Object.values(result.removed || {}).reduce((sum, n) => sum + n, 0);
+          resetDialog.close();
+          setReset(`已清空 ${total} 条业务数据${result.snapshot ? '，执行前快照：' + result.snapshot : ''}。正在退出登录…`, 'ok');
+          /* 清空全部业务数据会让所有账号的令牌立即失效，所以这里清掉全部本地凭据是正确的 */
+          sessionStorage.removeItem('ai-platform-token');
+          sessionStorage.removeItem('ai-platform-user');
+          try { localStorage.removeItem('ai-platform-token'); localStorage.removeItem('ai-platform-user'); } catch { /* 忽略 */ }
+          document.cookie = 'ai_tk=; path=/; max-age=0';
+          setTimeout(() => { location.href = '../login.html?role=teacher'; }, 1800);
+        } catch (err) {
+          setReset('清空失败：' + (err.message || '未知错误'), 'danger');
+        } finally {
+          resetting = resetSubmit.disabled = false;
+        }
+      });
+
+      load();
+      loadSummary();
+    })();
+  </script>
+</body>
+</html>

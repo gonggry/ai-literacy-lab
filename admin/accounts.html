@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>账号与安全 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="../css/site.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <main class="container">
+    <div class="page-head">
+      <h1>账号与安全</h1>
+      <p>查看全部账号的登录状态，新建（单个或批量）与删除账号，重置密码、强制下线、锁定或停用账号。</p>
+    </div>
+    <div id="admin-tabs"></div>
+
+    <section class="card">
+      <div class="metric-grid" id="account-metrics"></div>
+    </section>
+
+    <section class="card">
+      <div class="spread"><h2>账号明细</h2><span class="small muted">在线判定：15 分钟内有过操作</span></div>
+      <div class="accounts-toolbar">
+        <label class="field grow"><span class="label">搜索</span><input id="account-q" type="search" placeholder="账号或姓名" autocomplete="off" /></label>
+        <label class="field"><span class="label">身份</span>
+          <select id="account-role">
+            <option value="">全部身份</option>
+            <option value="student">学生</option>
+            <option value="teacher">教师</option>
+            <option value="admin">超级管理员</option>
+          </select>
+        </label>
+        <label class="field"><span class="label">状态</span>
+          <select id="account-state">
+            <option value="">全部状态</option>
+            <option value="online">在线</option>
+            <option value="offline">离线</option>
+            <option value="locked">已锁定</option>
+            <option value="disabled">已停用</option>
+          </select>
+        </label>
+        <button class="btn" id="account-refresh" type="button">刷新</button>
+        <button class="btn" id="account-create-open" type="button">新建账号</button>
+        <button class="btn" id="account-batch-open" type="button">批量导入</button>
+        <button class="btn" id="account-export" type="button">导出 CSV</button>
+        <button class="btn danger" id="purge-data-open" type="button">清空业务数据</button>
+      </div>
+      <p class="inline-status muted" id="accounts-status" role="status">正在读取账号…</p>
+      <div class="accounts-bulk">
+        <span class="count" id="selected-count">已选 0 个</span>
+        <button class="btn sm" type="button" data-bulk="reset" disabled>重置密码</button>
+        <button class="btn sm" type="button" data-bulk="revoke" disabled>强制下线</button>
+        <button class="btn sm" type="button" data-bulk="lock" disabled>锁定</button>
+        <button class="btn sm" type="button" data-bulk="unlock" disabled>解锁</button>
+        <button class="btn sm" type="button" data-bulk="disable" disabled>停用</button>
+        <button class="btn sm" type="button" data-bulk="enable" disabled>启用</button>
+        <button class="btn sm danger" type="button" data-bulk="delete" disabled>删除</button>
+      </div>
+      <div class="table-wrap">
+        <table class="accounts-table">
+          <colgroup>
+            <col class="c-check" /><col class="c-id" /><col class="c-name" /><col class="c-role" />
+            <col class="c-state" /><col class="c-time" /><col class="c-dev" /><col class="c-fail" /><col class="c-ops" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="check-all" aria-label="全选当前列表" /></th>
+              <th>账号</th><th>姓名</th><th>身份</th><th>状态</th>
+              <th>最近登录</th><th>登录设备</th><th class="num">失败次数</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="account-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="student-password-card">
+      <div class="spread"><h2>为学生指定新密码</h2></div>
+      <p class="small muted">按学号（账号）直接设置新密码（至少 8 位）。保存后该学生现有登录会立即失效，需用新密码重新登录。日常重置优先使用账号列表里的「重置密码」生成一次性临时密码。</p>
+      <form class="form-grid" id="student-password-form">
+        <label class="field"><span class="label">学号（账号）</span><input id="student-password-user" autocomplete="off" maxlength="40" placeholder="输入学生学号" required /></label>
+        <label class="field"><span class="label">新密码</span><input id="student-password-value" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
+        <div class="row"><button class="btn" type="submit">保存密码</button></div>
+      </form>
+      <p class="inline-status muted" id="student-password-status" role="status"></p>
+    </section>
+  </main>
+  <dialog id="admin-reauth" aria-labelledby="reauth-title">
+    <form method="dialog">
+      <h2 id="reauth-title">输入你的管理员密码</h2>
+      <p>重置他人密码前需要再次验证本人身份，避免无人值守的会话被直接利用。</p>
+      <label class="field"><span class="label">当前密码</span>
+        <input type="password" id="reauth-password" autocomplete="current-password" maxlength="512" />
+      </label>
+      <div class="row dialog-actions">
+        <button class="btn" value="cancel">取消</button>
+        <button class="btn danger" value="confirm">确认重置</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="account-create-dialog" aria-labelledby="create-title">
+    <form id="account-create-form">
+      <h2 id="create-title">新建账号</h2>
+      <p class="small muted">账号、姓名、身份与初始密码均可指定；自动生成的临时密码只显示一次。</p>
+      <label class="field"><span class="label">账号</span>
+        <input id="new-user-id" autocomplete="off" maxlength="40" placeholder="例如 S999" required />
+      </label>
+      <label class="field"><span class="label">姓名</span>
+        <input id="new-name" autocomplete="off" maxlength="40" placeholder="请输入真实姓名" required />
+      </label>
+      <label class="field"><span class="label">身份</span>
+        <select id="new-role">
+          <option value="student">学生</option>
+          <option value="teacher">教师</option>
+          <option value="admin">超级管理员</option>
+        </select>
+      </label>
+      <label class="field"><span class="label">初始密码</span>
+        <select id="new-password-mode">
+          <option value="auto">自动生成临时密码（推荐）</option>
+          <option value="manual">手动指定初始密码</option>
+        </select>
+      </label>
+      <label class="field" id="new-password-field" hidden><span class="label">初始密码</span>
+        <input id="new-password" type="password" autocomplete="new-password" maxlength="128" />
+      </label>
+      <p class="inline-status" id="create-error" role="alert"></p>
+      <div class="row dialog-actions">
+        <button class="btn" type="button" id="create-cancel">取消</button>
+        <button class="btn primary" type="submit">创建账号</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="account-batch-dialog" aria-labelledby="batch-title">
+    <form id="account-batch-form">
+      <h2 id="batch-title">批量导入账号</h2>
+      <label class="field"><span class="label">提交方式</span>
+        <select id="batch-mode">
+          <option value="text">粘贴文本</option>
+          <option value="file">上传 Excel / CSV</option>
+        </select>
+      </label>
+      <div id="batch-text-wrap">
+        <label class="field"><span class="label">名单内容</span>
+          <textarea id="batch-text" rows="8" placeholder="账号,姓名,身份&#10;S201,张三,学生&#10;T201,李四,教师"></textarea>
+        </label>
+      </div>
+      <div id="batch-file-wrap" hidden>
+        <label class="field"><span class="label">选择文件</span>
+          <input id="batch-file" type="file" accept=".xlsx,.csv,text/csv" />
+        </label>
+        <button class="btn sm" type="button" id="batch-template">下载 CSV 模板</button>
+      </div>
+      <p class="small muted">每行一个账号，支持逗号、制表符或中文逗号分隔。身份可填“学生 / 教师 / 超级管理员”，留空默认学生；一次最多 50 个账号，密码统一自动生成。</p>
+      <ul class="small" id="batch-errors" hidden></ul>
+      <p class="inline-status" id="batch-error" role="alert"></p>
+      <div class="row dialog-actions">
+        <button class="btn" type="button" id="batch-cancel">取消</button>
+        <button class="btn primary" type="submit">开始导入</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="account-delete-reauth" aria-labelledby="delete-reauth-title">
+    <form method="dialog">
+      <h2 id="delete-reauth-title">验证管理员密码</h2>
+      <p>删除账号前需要再次验证本人身份，避免无人值守的会话被直接利用。</p>
+      <label class="field"><span class="label">当前密码</span>
+        <input type="password" id="delete-reauth-password" autocomplete="current-password" maxlength="512" />
+      </label>
+      <div class="row dialog-actions">
+        <button class="btn" value="cancel">取消</button>
+        <button class="btn danger" value="confirm">确认删除</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="purge-data-dialog" aria-labelledby="purge-title">
+    <form id="purge-data-form">
+      <h2 id="purge-title">清空全部业务数据</h2>
+      <p class="notice">将清空场次、答卷、成绩、申诉、练习、错题、学习进度、使用记录与登录会话；<strong>保留账号、班级名单与题库</strong>。清空前会自动生成一份快照，可从「数据快照」页下载留档。</p>
+      <p class="small muted">清空后所有账号（含当前管理员）会被强制退出登录，需要重新登录。</p>
+      <label class="field"><span class="label">确认词</span>
+        <input id="purge-confirm-text" autocomplete="off" placeholder="请输入「清空测试数据」" />
+      </label>
+      <label class="field"><span class="label">当前管理员密码</span>
+        <input type="password" id="purge-password" autocomplete="current-password" maxlength="512" />
+      </label>
+      <p class="inline-status" id="purge-status" role="status"></p>
+      <div class="row dialog-actions">
+        <button class="btn" type="button" id="purge-cancel">取消</button>
+        <button class="btn danger" type="submit" id="purge-submit">确认清空</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="temporary-passwords" aria-labelledby="temporary-title">
+    <form method="dialog">
+      <h2 id="temporary-title">本次生成的临时密码</h2>
+      <p>关闭后不再显示。请逐人发给对应账号本人。</p>
+      <textarea id="temporary-password-list" rows="7" readonly aria-label="账号和临时密码"></textarea>
+      <div class="row"><button class="btn primary">已记录，关闭</button></div>
+    </form>
+  </dialog>
+  <div id="site-footer"></div>
+  <script src="../js/session-boot.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/admin-tabs.js"></script>
+  <script>
+    (function () {
+      const api = window.PlatformAPI;
+      const me = api.currentUser && api.currentUser();
+      /* 非超管页面由 admin-tabs 统一拦截，这里不再发请求 */
+      if (!me || me.role !== 'admin') return;
+      const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const get = (id) => document.getElementById(id);
+      const body = get('account-body');
+      const status = get('accounts-status');
+      const { setFeedback, confirmAction } = window.PlatformNav;
+      const changingControls = document.querySelectorAll('.accounts-toolbar, .accounts-bulk, .accounts-table');
+      let loadVersion = 0;
+      let changing = false;
+      const state = { items: [], summary: { total: 0, online: 0, disabled: 0, locked: 0 }, selected: new Set(), q: '', role: '', view: '' };
+      const ROLE_NAME = { admin: '超级管理员', teacher: '教师', student: '学生' };
+      const ACTION_CONFIRM = {
+        reset: '重置密码：为每个选中账号生成独立的临时密码，当前登录会退出。操作后请单独告知本人。',
+        revoke: '强制下线：选中账号的当前登录会立即失效，需要重新登录。',
+        lock: '锁定账号：选中账号将无法登录，已登录的会被强制退出。',
+        unlock: '解锁账号：恢复登录权限并清空失败次数。',
+        disable: '停用账号：选中账号将无法登录，已登录的会被强制退出，历史成绩保留。',
+        enable: '启用账号：恢复登录权限。',
+        delete: '删除账号：账号将从列表消失、立即下线且无法登录；姓名、历史答卷与成绩保留。需再次验证管理员密码。'
+      };
+
+      const rel = (iso) => {
+        if (!iso) return '从未登录';
+        const diff = Date.now() - new Date(iso).getTime();
+        if (diff < 60000) return '刚刚';
+        if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+        if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+        if (diff < 7 * 86400000) return Math.floor(diff / 86400000) + ' 天前';
+        return new Date(iso).toLocaleDateString('zh-CN');
+      };
+      const stateTag = (x) => x.disabled ? '<span class="status stopped">已停用</span>'
+        : x.locked ? '<span class="status blocked">已锁定</span>'
+          : x.online ? '<span class="status online">在线</span>' : '<span class="status offline">离线</span>';
+
+      const visible = () => state.items.filter((x) => {
+        if (!state.view) return true;
+        if (state.view === 'online') return x.online;
+        if (state.view === 'disabled') return x.disabled;
+        if (state.view === 'locked') return x.locked;
+        return !x.online && !x.disabled && !x.locked;
+      });
+
+      function renderMetrics() {
+        const s = state.summary;
+        get('account-metrics').innerHTML = [
+          ['账号总数', s.total, '含学生、教师与超管'],
+          ['在线账号', s.online, '15 分钟内有操作'],
+          ['已停用', s.disabled, '禁止登录'],
+          ['已锁定', s.locked, '管理员锁定']
+        ].map(([name, value, note]) =>
+          `<div class="metric"><div class="value">${esc(value)}</div><div class="name">${esc(name)}</div><div class="small muted">${esc(note)}</div></div>`).join('');
+      }
+
+      function opsFor(x) {
+        if (x.userId === me.userId) return '<span class="small muted">当前账号</span>';
+        return [
+          `<button class="btn sm" type="button" data-act="reset" data-id="${esc(x.userId)}">重置密码</button>`,
+          `<button class="btn sm" type="button" data-act="revoke" data-id="${esc(x.userId)}" ${x.online ? '' : 'disabled'}>下线</button>`,
+          `<button class="btn sm" type="button" data-act="${x.locked ? 'unlock' : 'lock'}" data-id="${esc(x.userId)}">${x.locked ? '解锁' : '锁定'}</button>`,
+          `<button class="btn sm" type="button" data-act="${x.disabled ? 'enable' : 'disable'}" data-id="${esc(x.userId)}">${x.disabled ? '启用' : '停用'}</button>`,
+          `<button class="btn sm danger" type="button" data-act="delete" data-id="${esc(x.userId)}">删除</button>`
+        ].join('');
+      }
+
+      function render() {
+        const rows = visible();
+        body.innerHTML = rows.length ? rows.map((x) => `<tr class="${x.userId === me.userId ? 'is-self' : ''}">
+          <td><input type="checkbox" data-pick="${esc(x.userId)}" ${x.userId === me.userId ? 'disabled' : ''} ${state.selected.has(x.userId) ? 'checked' : ''} aria-label="选择 ${esc(x.userId)}" /></td>
+          <td>${esc(x.userId)}</td>
+          <td>${esc(x.name)}</td>
+          <td>${esc(ROLE_NAME[x.role] || x.role)}</td>
+          <td>${stateTag(x)}</td>
+          <td>${esc(rel(x.lastLoginAt))}</td>
+          <td>${esc(x.lastLoginDevice || '—')}</td>
+          <td class="num">${x.failedAttempts}</td>
+          <td><div class="ops">${opsFor(x)}</div></td>        </tr>`).join('') : '<tr><td colspan="9" class="muted">没有符合条件的账号。</td></tr>';
+        document.querySelectorAll('#account-body input[data-pick]').forEach((box) => {
+          box.onchange = () => {
+            if (box.checked) state.selected.add(box.dataset.pick);
+            else state.selected.delete(box.dataset.pick);
+            syncSelection();
+          };
+        });
+        syncSelection();
+        renderMetrics();
+      }
+
+      function syncSelection() {
+        const rows = visible();
+        get('selected-count').textContent = '已选 ' + state.selected.size + ' 个';
+        const any = state.selected.size > 0;
+        document.querySelectorAll('[data-bulk]').forEach((b) => { b.disabled = !any; });
+        const all = get('check-all');
+        const selectable = rows.filter((x) => x.userId !== me.userId);
+        all.checked = selectable.length > 0 && selectable.every((x) => state.selected.has(x.userId));
+        all.indeterminate = !all.checked && selectable.some((x) => state.selected.has(x.userId));
+      }
+
+      async function load(showProgress = true) {
+        const version = ++loadVersion;
+        const { q, role } = state;
+        const isCurrent = () => version === loadVersion && q === state.q && role === state.role;
+        if (showProgress) setFeedback(status, '正在读取账号…', 'busy');
+        try {
+          const r = await api.accountList({ q, role });
+          if (!isCurrent()) return false;
+          state.items = r.items || [];
+          state.summary = r.summary || state.summary;
+          for (const id of [...state.selected]) {
+            if (!state.items.some((x) => x.userId === id)) state.selected.delete(id);
+          }
+          render();
+          if (showProgress) setFeedback(status, '已更新账号列表。当前筛选 ' + visible().length + ' 个账号。', 'ok');
+          return true;
+        } catch (e) {
+          if (showProgress && isCurrent()) setFeedback(status, '读取失败：' + e.message + '。请点击刷新重试。', 'error');
+          return false;
+        }
+      }
+
+      /* 高危操作需要管理员再输一次本人密码；返回空字符串表示取消。 */
+      function askAdminPassword(action = 'reset') {
+        const deleting = action === 'delete';
+        const dialog = get(deleting ? 'account-delete-reauth' : 'admin-reauth');
+        const input = get(deleting ? 'delete-reauth-password' : 'reauth-password');
+        return new Promise((resolve) => {
+          input.value = '';
+          dialog.returnValue = '';
+          dialog.onclose = () => resolve(dialog.returnValue === 'confirm' ? input.value : '');
+          dialog.showModal();
+          setTimeout(() => input.focus(), 0);
+        });
+      }
+
+      function showTemporaryPassword(items, title) {
+        const modal = get('temporary-passwords');
+        const list = get('temporary-password-list');
+        get('temporary-title').textContent = title || '本次生成的临时密码';
+        list.value = items.map((item) => item.userId + '  ' + item.password).join('\n');
+        modal.onclose = () => { list.value = ''; };
+        modal.showModal();
+      }
+
+      async function run(action, ids) {
+        if (!ids.length || changing) return;
+        const label = { reset: '重置密码', revoke: '强制下线', lock: '锁定', unlock: '解锁', disable: '停用', enable: '启用', delete: '删除账号' }[action];
+        if (!await confirmAction({
+          title: `对 ${ids.length} 个账号执行「${label}」？`,
+          message: ACTION_CONFIRM[action], confirmLabel: label,
+          danger: ['reset', 'revoke', 'lock', 'disable', 'delete'].includes(action)
+        })) return;
+        let adminPassword = '';
+        if (action === 'reset' || action === 'delete') {
+          adminPassword = await askAdminPassword(action);
+          if (!adminPassword) { setFeedback(status, '已取消操作。', 'warn'); return; }
+        }
+        clearTimeout(timer);
+        ++loadVersion;
+        changing = true;
+        changingControls.forEach(control => { control.inert = true; });
+        setFeedback(status, '正在处理 ' + ids.length + ' 个账号…', 'busy');
+        try {
+          const r = action === 'delete'
+            ? await api.deleteAccounts(ids, adminPassword)
+            : await api.accountAction(action, ids, adminPassword);
+          state.selected.clear();
+          const refreshed = await load(false);
+          let extra = '';
+          if (action === 'reset' && r.temporary?.length) {
+            extra = '，已生成临时密码';
+            showTemporaryPassword(r.temporary, '本次生成的临时密码');
+          }
+          if (r && r.skipped) extra += '，跳过 ' + r.skipped + ' 个（含当前账号或不存在）';
+          setFeedback(status, '已完成，影响 ' + (r ? r.affected : ids.length) + ' 个账号' + extra + '。'
+            + (refreshed ? '' : '列表暂未刷新，请点击刷新。'), refreshed ? 'ok' : 'warn');
+          syncSelection();
+        } catch (e) {
+          setFeedback(status, '操作失败：' + e.message, 'error');
+        } finally {
+          changing = false;
+          changingControls.forEach(control => { control.inert = false; });
+        }
+      }
+
+      /* 新建与批量导入的临时密码只在创建成功后展示一次。 */
+      async function createOne(event) {
+        event.preventDefault();
+        const errorEl = get('create-error');
+        errorEl.textContent = '';
+        const dialog = get('account-create-dialog');
+        const submit = dialog.querySelector('button[type="submit"]');
+        const userId = get('new-user-id').value.trim();
+        const name = get('new-name').value.trim();
+        const role = get('new-role').value;
+        const auto = get('new-password-mode').value === 'auto';
+        const password = get('new-password').value;
+        if (!userId || !name) { errorEl.textContent = '请填写账号和姓名。'; return; }
+        if (!auto && password.length < 8) { errorEl.textContent = '手动指定的初始密码至少 8 个字符。'; return; }
+        submit.disabled = true;
+        try {
+          const r = await api.createAccount({ userId, name, role, autoPassword: auto, password: auto ? '' : password });
+          dialog.close();
+          const refreshed = await load(false);
+          const extra = r.temporary ? '，临时密码已生成' : '';
+          setFeedback(status, '已创建账号 ' + r.userId + extra + '。' + (refreshed ? '' : '列表暂未刷新，请点击刷新。'),
+            refreshed ? 'ok' : 'warn');
+          if (r.temporary) showTemporaryPassword([{ userId: r.userId, password: r.temporary }], '新账号的临时密码');
+        } catch (e) {
+          errorEl.textContent = e.message || '创建失败，请重试。';
+        } finally {
+          submit.disabled = false;
+        }
+      }
+
+      async function filePayload(file) {
+        if (/\.xlsx$/i.test(file.name)) {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          let binary = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          }
+          return { data: btoa(binary) };
+        }
+        return { text: await file.text() };
+      }
+
+      async function batchCreate(event) {
+        event.preventDefault();
+        const errorEl = get('batch-error');
+        const listEl = get('batch-errors');
+        errorEl.textContent = '';
+        listEl.innerHTML = '';
+        listEl.hidden = true;
+        const dialog = get('account-batch-dialog');
+        const submit = dialog.querySelector('button[type="submit"]');
+        let payload;
+        try {
+          if (get('batch-mode').value === 'text') {
+            payload = { text: get('batch-text').value };
+          } else {
+            const file = get('batch-file').files[0];
+            if (!file) { errorEl.textContent = '请选择 Excel / CSV 文件。'; return; }
+            if (file.size > 2 * 1024 * 1024) { errorEl.textContent = '文件不能超过 2 MB。'; return; }
+            payload = await filePayload(file);
+          }
+          submit.disabled = true;
+          const r = await api.batchCreateAccounts(payload);
+          if (r.created > 0) dialog.close();
+          await load(false);
+          setFeedback(status, '批量导入完成：新建 ' + (r.created || 0) + ' 个账号，失败 ' + (r.failed || 0) + ' 行。',
+            r.failed ? 'warn' : 'ok');
+          if (r.temporary?.length) showTemporaryPassword(r.temporary, '批量新建账号的临时密码');
+          if (r.errors?.length) {
+            listEl.innerHTML = r.errors.slice(0, 20)
+              .map((item) => '<li>第 ' + item.line + ' 行：' + esc(item.error) + '</li>').join('');
+            listEl.hidden = false;
+            if (r.created === 0) errorEl.textContent = '没有账号创建成功，请修正后重试。';
+          }
+        } catch (e) {
+          errorEl.textContent = e.message || '导入失败，请重试。';
+        } finally {
+          submit.disabled = false;
+        }
+      }
+
+      get('account-create-open').onclick = () => {
+        get('account-create-form').reset();
+        get('new-password-field').hidden = true;
+        get('create-error').textContent = '';
+        get('account-create-dialog').showModal();
+      };
+      get('new-password-mode').onchange = (e) => {
+        get('new-password-field').hidden = e.target.value !== 'manual';
+      };
+      get('create-cancel').onclick = () => get('account-create-dialog').close();
+      get('account-create-form').onsubmit = createOne;
+
+      get('account-batch-open').onclick = () => {
+        get('account-batch-form').reset();
+        get('batch-text-wrap').hidden = false;
+        get('batch-file-wrap').hidden = true;
+        get('batch-error').textContent = '';
+        get('batch-errors').hidden = true;
+        get('account-batch-dialog').showModal();
+      };
+      get('batch-mode').onchange = (e) => {
+        get('batch-text-wrap').hidden = e.target.value !== 'text';
+        get('batch-file-wrap').hidden = e.target.value !== 'file';
+      };
+      get('batch-cancel').onclick = () => get('account-batch-dialog').close();
+      get('account-batch-form').onsubmit = batchCreate;
+      get('batch-template').onclick = () => {
+        const csv = '\ufeff账号,姓名,身份\nS201,张三,学生\nT201,李四,教师\nA201,王五,超级管理员\n';
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '账号批量导入模板.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      let timer = 0;
+      get('account-q').oninput = (e) => {
+        state.q = e.target.value.trim();
+        clearTimeout(timer);
+        timer = setTimeout(load, 300);
+      };
+      get('account-role').onchange = (e) => { clearTimeout(timer); state.role = e.target.value; load(); };
+      get('account-state').onchange = (e) => { state.view = e.target.value; render(); };
+      get('account-refresh').onclick = () => { clearTimeout(timer); load(); };
+      get('check-all').onchange = (e) => {
+        visible().forEach((x) => {
+          if (x.userId === me.userId) return;
+          if (e.target.checked) state.selected.add(x.userId);
+          else state.selected.delete(x.userId);
+        });
+        render();
+      };
+      body.onclick = (e) => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        run(btn.dataset.act, [btn.dataset.id]);
+      };
+      document.querySelectorAll('[data-bulk]').forEach((btn) => {
+        btn.onclick = () => run(btn.dataset.bulk, [...state.selected]);
+      });
+      get('account-export').onclick = async () => {
+        status.textContent = '正在生成导出文件…';
+        try {
+          const blob = await api.downloadAccounts({ q: state.q, role: state.role, state: state.view });
+          if (!blob) { status.textContent = '演示模式不支持导出，正式部署后可用。'; return; }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          /* 用本地日期命名：toISOString() 是 UTC，晚上导出会显示成前一天。 */
+          const today = new Date();
+          const ymd = today.getFullYear() + String(today.getMonth() + 1).padStart(2, '0')
+            + String(today.getDate()).padStart(2, '0');
+          a.download = '账号状态_' + ymd + '.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+          status.textContent = '已导出当前筛选结果。';
+        } catch (e) {
+          status.textContent = '导出失败：' + e.message;
+        }
+      };
+
+      /* 一键清空业务数据：复用「数据快照」页同一接口，确认词 + 管理员密码双重校验，清空前自动快照。 */
+      const purgeDialog = get('purge-data-dialog');
+      const purgeForm = get('purge-data-form');
+      const purgeStatus = get('purge-status');
+      const purgeSubmit = get('purge-submit');
+      get('purge-data-open').onclick = () => {
+        purgeForm.reset();
+        purgeStatus.textContent = '';
+        purgeSubmit.disabled = false;
+        purgeDialog.showModal();
+      };
+      get('purge-cancel').onclick = () => purgeDialog.close();
+      purgeForm.onsubmit = async (event) => {
+        event.preventDefault();
+        const confirmText = get('purge-confirm-text').value.trim();
+        const adminPassword = get('purge-password').value;
+        if (confirmText !== '清空测试数据') { purgeStatus.textContent = '请按提示输入确认词「清空测试数据」。'; return; }
+        if (!adminPassword) { purgeStatus.textContent = '请输入当前管理员密码。'; return; }
+        purgeSubmit.disabled = true;
+        purgeStatus.textContent = '正在生成快照并清空…';
+        try {
+          const r = await api.resetTestData({ confirmText, adminPassword });
+          const total = Object.values(r.removed || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+          purgeStatus.textContent = '已清空 ' + total + ' 条记录'
+            + (r.snapshot ? '，清空前快照：' + r.snapshot : '') + '。正在退出登录…';
+          setTimeout(() => { location.href = '../login.html'; }, 1800);
+        } catch (e) {
+          purgeStatus.textContent = '清空失败：' + e.message;
+          purgeSubmit.disabled = false;
+        }
+      };
+
+      /* 为学生指定新密码（原在「场次设置」页，迁到账号与安全页）：仅超管可见。 */
+      const studentPasswordForm = get('student-password-form');
+      const studentPasswordStatus = get('student-password-status');
+      studentPasswordForm.onsubmit = async (event) => {
+        event.preventDefault();
+        const userId = get('student-password-user').value.trim();
+        const newPassword = get('student-password-value').value;
+        if (!userId) { studentPasswordStatus.textContent = '请输入学生学号（账号）。'; return; }
+        if (newPassword.length < 8) { studentPasswordStatus.textContent = '新密码至少 8 位。'; return; }
+        const submit = studentPasswordForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          await api.setStudentPassword(userId, newPassword);
+          get('student-password-value').value = '';
+          studentPasswordStatus.textContent = '已为账号 ' + userId + ' 设置新密码，该学生需用新密码重新登录。';
+        } catch (e) {
+          studentPasswordStatus.textContent = '设置失败：' + e.message;
+        } finally { submit.disabled = false; }
+      };
+
+      load();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>班级模考考场 · AI Literacy Lab</title>
+  <link rel="stylesheet" href="css/site.css" />
+  <script src="js/content-shield.js"></script>
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="container">
+    <div class="page-head" id="exam-page-head">
+      <h1 id="exam-page-title">班级考试</h1>
+      <p id="exam-page-description">查看教师发布的场次，开考后从对应场次进入。</p>
+    </div>
+    <!-- 模式判定先于数据脚本执行：直达个人模考时不再先闪一次班级考试页 -->
+    <script>
+      (function () {
+        const params = new URLSearchParams(location.search);
+        if (params.get('mode') !== 'mock') return;
+        const sample = params.get('paper') === 'sample26';
+        const label = sample ? '2026 统测演示样卷' : '个人整卷模考';
+        document.documentElement.classList.add('boot-mock');
+        document.title = label + ' · 人工智能素养测试平台';
+        document.getElementById('exam-page-title').textContent = label;
+        document.getElementById('exam-page-description').textContent = sample
+          ? '按省统测通知附件 1 的样卷原题和原选项顺序练习。'
+          : '按标准卷的题型比例随机组卷，交卷后查看详细报告。';
+      })();
+    </script>
+
+    <section class="card" id="session-list-card">
+      <div class="spread"><h2>我的班级考试</h2><span class="small muted" id="session-list-hint">按名单显示本人有资格的场次</span></div>
+      <div id="session-list" aria-live="polite">正在读取班级场次…</div>
+      <p class="inline-status muted" id="class-entry-status" role="status"></p>
+      <a class="btn" href="exam.html?mode=mock">前往个人整卷模考</a>
+    </section>
+
+    <section class="card" id="waiting-card" hidden>
+      <div class="spread">
+        <h2 id="session-name">场次</h2>
+        <span class="status draft">按标准卷比例组卷</span>
+      </div>
+      <p id="session-meta" class="muted"></p>
+      <div class="notice">
+        <strong>开始后立即计时</strong>
+        退出页面不会暂停计时。再次打开此页，可以在剩余时间内续答。
+      </div>
+      <div class="row">
+        <button class="btn primary" id="enter-btn" hidden></button>
+        <button class="btn" id="retry-entry" type="button" hidden>重试</button>
+        <a class="btn primary" id="mock-login" hidden>登录个人模考</a>
+        <a class="btn" href="practice.html">返回自由练习</a>
+      </div>
+      <p class="inline-status muted" id="entry-status" role="status"></p>
+    </section>
+
+    <section id="exam-section" style="display:none">
+      <div class="exam-top">
+        <div>
+          <div class="small">剩余时间</div>
+          <div class="timer" id="timer">—</div>
+        </div>
+        <div class="right">
+          <div class="save-state" id="save-state" role="status">尚未作答</div>
+          <button type="button" class="btn sm" id="retry-save" style="display:none">重试保存</button>
+        </div>
+      </div>
+
+      <div class="card exam-shell">
+        <div class="exam-question">
+          <h2 id="q-title" tabindex="-1">第 1 题</h2>
+          <div id="material-card" hidden></div>
+          <div id="question-body"></div>
+        </div>
+        <div class="row exam-actions">
+          <button type="button" class="text-link exam-clear" id="clear-answer" data-hidden="true">清除本题答案</button>
+          <button class="btn" id="prev-btn" type="button">上一题</button>
+          <button class="btn primary" id="next-btn" type="button">下一题</button>
+          <a class="btn exam-jump" href="#answer-panel">查看答题卡</a>
+          <button class="btn danger" id="submit-btn">交卷</button>
+        </div>
+
+        <aside class="answer-panel" id="answer-panel">
+          <div class="spread"><h3>答题卡</h3><span class="small muted" id="sheet-count"></span></div>
+          <progress class="progress-track" id="sheet-track" aria-label="已作答题数" value="0" max="1"></progress>
+          <div class="sheet-toggle" id="sheet-details" data-open="true">
+            <button type="button" class="sheet-toggle-btn" id="sheet-toggle" aria-expanded="true" aria-controls="answer-sheet">
+              <span class="expand-sheet">展开题号</span><span class="collapse-sheet">收起题号</span>
+            </button>
+            <div class="answer-sheet" id="answer-sheet"></div>
+          </div>
+          <ul class="sheet-legend" aria-hidden="true">
+            <li><i class="answered"></i>已保存</li>
+            <li><i class="pending"></i>待同步</li>
+            <li><i></i>未答</li>
+            <li><i class="current"></i>当前题</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <section class="card" id="submitted-card" hidden>
+      <div class="submitted-head">
+        <h2 id="submitted-title" tabindex="-1">交卷成功</h2>
+        <p class="muted" id="submitted-meta"></p>
+        <p class="notice bad" id="submitted-drafts" role="status" hidden></p>
+      </div>
+      <div class="metric-grid" id="submitted-metrics" hidden>
+        <div class="metric"><div class="value" id="r-raw">—</div><div class="name">卷面分</div></div>
+        <div class="metric"><div class="value" id="r-report">—</div><div class="name">报告分（封顶 120）</div></div>
+        <div class="metric"><div class="value" id="r-wrong">—</div><div class="name">错题数</div></div>
+        <div class="metric"><div class="value" id="r-unanswered">—</div><div class="name">未答数</div></div>
+      </div>
+      <!-- 回执号是服务端交卷凭证：异常沟通时学生直接报给监考，不必再靠账号与时刻反查。 -->
+      <div id="submitted-receipt" hidden>
+        <p class="small muted">回执编号（交卷凭证，遇到异常请直接报给监考教师）</p>
+        <p><strong class="receipt-no" id="receipt-no"></strong>
+          <button class="btn" type="button" id="copy-receipt">复制</button></p>
+        <p class="small muted" id="receipt-meta"></p>
+      </div>
+      <div class="row submitted-actions"><a class="btn primary" href="result.html" id="submitted-link">查看详细报告</a></div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="js/session-boot.js"></script>
+  <script src="data/catalog.js"></script>
+  <script src="data/demo.js"></script>
+  <script src="data/paper.js"></script>
+  <script src="data/learning.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/exam-drafts.js"></script>
+  <script src="js/exam-guard.js"></script>
+  <script>
+    (function () {
+      const d = window.APP_DATA;
+      const api = window.PlatformAPI;
+      const { setFeedback, confirmAction, dismissConfirmation } = window.PlatformNav;
+      const { questionTypeLabel, cleanStem } = window.AICore;
+      const esc = (window.AICore && window.AICore.escapeHtml) || ((s) => String(s == null ? '' : s));
+      const params = new URLSearchParams(location.search);
+      const mockMode = params.get('mode') === 'mock';
+      const sampleMode = mockMode && params.get('paper') === 'sample26';
+      const mockPaper = sampleMode ? 'sample26' : 'random';
+      const mockLabel = sampleMode ? '2026 统测演示样卷' : '个人整卷模考';
+      const needsLogin = api.useRemote && !api.currentUserId();
+      const entryStatus = document.getElementById('entry-status');
+      const classEntryStatus = document.getElementById('class-entry-status');
+      const enterButton = document.getElementById('enter-btn');
+      const retryEntry = document.getElementById('retry-entry');
+      const submitButton = document.getElementById('submit-btn');
+      const saveStatus = document.getElementById('save-state');
+      const nextButton = document.getElementById('next-btn');
+      const prevButton = document.getElementById('prev-btn');
+      const retryButton = document.getElementById('retry-save');
+      const paperShell = document.querySelector('.exam-shell');
+      const showSave = (message, tone) => setFeedback(saveStatus, message, tone);
+      const state = {
+        mode: 'mock', session: null, questions: [], cases: [], index: 0, answers: {}, revisions: {},
+        pending: new Map(), saving: new Map(), submitting: false, serverOffset: 0,
+        submitKey: null, timer: null, deadline: 0, entering: false,
+        cursor: 0, navigationRevision: 0, advancing: false, confirming: false,
+        finished: false, syncClosed: false, submitRetryAt: 0, draftStoreOk: true,
+        /* 批量保存：合并窗口、进行中的批量请求、失败退避间隔、409 对账次数 */
+        flushing: null, saveTimer: null, retryDelay: 0, conflictRetry: 0, saveFailed: false
+      };
+      let mockInProgress = false;
+
+      /* 交卷键在库中是全局唯一：早期版本只用毫秒时间戳，同毫秒进入的两名学生会撞键，
+         后交卷的一方触发唯一约束并拿到 500。加入学号与随机位后碰撞概率可忽略。 */
+      function newSubmitKey() {
+        const who = String(api.currentUserId() || 'anon').replace(/[^\w-]/g, '').slice(0, 24);
+        return 'SUB-' + who + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      document.getElementById('session-name').textContent = sampleMode ? mockLabel : '个人模考 · 按标准卷比例组卷';
+      document.getElementById('session-meta').textContent =
+        '135 小题 · 12 组案例 · 卷面 150 分 · 限时 120 分钟';
+      document.getElementById('waiting-card').hidden = !mockMode;
+      document.getElementById('session-list-card').hidden = mockMode;
+      if (mockMode) {
+        if (sampleMode) document.querySelector('#waiting-card .status').textContent = '演示样卷';
+        if (needsLogin) {
+          const login = document.getElementById('mock-login');
+          login.href = window.PlatformNav.loginHref();
+          login.hidden = false;
+        }
+      }
+      /* 题号区用按钮控制展开/收起：<details> 的内容不参与 flex 计算，撑不住面板高度 */
+      const sheetBox = document.getElementById('sheet-details');
+      const sheetToggle = document.getElementById('sheet-toggle');
+      const sheetOpen = () => sheetBox.dataset.open !== 'false';
+      function setSheetOpen(open) {
+        sheetBox.dataset.open = String(open);
+        sheetToggle.setAttribute('aria-expanded', String(open));
+        if (open && state.questions.length) renderSheet();
+      }
+      setSheetOpen(matchMedia('(min-width: 761px)').matches);
+      sheetToggle.onclick = () => setSheetOpen(!sheetOpen());
+      document.querySelector('.exam-jump').onclick = () => {
+        setSheetOpen(true);
+        sheetToggle.focus({ preventScroll: true });
+      };
+
+      function showMockEntry(session) {
+        mockInProgress = !!session;
+        enterButton.textContent = (mockInProgress ? '继续' : '开始') + (sampleMode ? '演示样卷' : '个人模考');
+        enterButton.hidden = false;
+      }
+
+      async function readMockEntry() {
+        if (needsLogin || state.entering || state.session) return;
+        retryEntry.hidden = enterButton.hidden = true;
+        setFeedback(entryStatus, '正在读取模考状态…', 'busy');
+        try {
+          const { session } = await api.getCurrentMock(api.currentUserId() || 'S001', mockPaper);
+          showMockEntry(session);
+          setFeedback(entryStatus);
+        } catch {
+          setFeedback(entryStatus, '暂时无法读取模考状态。', 'error');
+          retryEntry.hidden = false;
+        }
+      }
+      retryEntry.onclick = readMockEntry;
+
+      async function renderSessions() {
+        const output = document.getElementById('session-list');
+        if (needsLogin) {
+          output.innerHTML = '<p>登录后才能查看分配给你的班级场次。</p><a class="btn primary">登录查看场次</a>';
+          output.querySelector('a').href = window.PlatformNav.loginHref();
+          return;
+        }
+        setFeedback(output, '正在读取班级场次…', 'busy');
+        try {
+          const sessions = (await api.getStudentSessions((api.currentUserId() || 'S001'))).filter(s => s.status !== '草稿');
+          const canEnter = (s) => ['可开考', '进行中'].includes(s.state);
+          const listHtml = window.innerWidth < 700
+            ? sessions.map((s) => `<div class="session-card card">
+                <div><strong>${esc(s.name)}</strong><div class="small muted">${new Date(s.startAt).toLocaleString('zh-CN')} — ${new Date(s.endAt).toLocaleTimeString('zh-CN')}</div></div>
+                <div class="row"><span class="status ${canEnter(s) ? 'published' : 'review'}">${esc(s.state)}</span>
+                  ${canEnter(s) ? `<button class="btn sm primary" data-session="${esc(s.id)}">${s.hasAttempt ? '继续答题' : '进入考场'}</button>` : s.hasAttempt ? '<a class="btn sm" href="result.html">查看历史</a>' : ''}</div>
+              </div>`).join('')
+            : `<table><thead><tr><th>场次</th><th>时间</th><th>状态</th><th>操作</th></tr></thead><tbody>
+              ${sessions.map((s) => `<tr><td>${esc(s.name)}</td>
+                <td class="small">${new Date(s.startAt).toLocaleString('zh-CN')} — ${new Date(s.endAt).toLocaleTimeString('zh-CN')}</td>
+                <td><span class="status ${canEnter(s) ? 'published' : 'review'}">${esc(s.state)}</span></td>
+                <td>${canEnter(s) ? `<button class="btn sm primary" data-session="${esc(s.id)}">${s.hasAttempt ? '继续答题' : '进入考场'}</button>` : s.hasAttempt ? '<a class="btn sm" href="result.html">查看历史</a>' : '—'}</td></tr>`).join('')}
+              </tbody></table>`;
+          delete output.dataset.feedbackState;
+          output.innerHTML = sessions.length
+            ? listHtml : '<div class="notice">暂无可参加场次。</div>';
+          document.querySelectorAll('[data-session]').forEach((btn) => {
+            btn.onclick = () => enterExamSession(btn);
+          });
+        } catch (e) {
+          delete output.dataset.feedbackState;
+          output.innerHTML = `<div class="notice bad">场次读取失败：${esc(e.message)}</div><button class="btn">重试</button>`;
+          output.querySelector('button').onclick = renderSessions;
+        }
+      }
+
+      /* 同一答卷只允许一个标签页作答：被别的标签页占用时，由用户决定「接管」还是「回原页」。
+         守卫不可用时直接放行，绝不让它挡住考试。 */
+      let claimedAttempt = '';
+      async function claimAttempt(attemptId) {
+        const guard = window.ExamGuard;
+        if (!guard || !attemptId) return true;
+        const first = guard.claim(attemptId);
+        if (first.ok) { claimedAttempt = attemptId; return true; }
+        const take = await confirmAction({
+          title: '这份答卷已在另一个标签页打开',
+          message: '两个标签页同时作答会互相覆盖答案。请回到那个页面继续，或在本页接管：接管后对方会立即暂停保存。',
+          confirmLabel: '在本页接管',
+          danger: true
+        });
+        if (!take) return false;
+        guard.claim(attemptId, { steal: true });
+        claimedAttempt = attemptId;
+        return true;
+      }
+
+      async function enterExamSession(button) {
+        if (state.entering) return;
+        state.entering = button.disabled = true;
+        setFeedback(classEntryStatus, '正在读取答卷…', 'busy');
+        try {
+          const sessionId = button.dataset.session;
+          const r = await api.enterSession(sessionId, (api.currentUserId() || 'S001'));
+          if (r.error) throw new Error(r.error);
+          if (!await claimAttempt(r.attemptId)) {
+            setFeedback(classEntryStatus, '已取消：请回到刚才那个标签页继续作答。', 'warn');
+            return;
+          }
+          state.mode = 'exam';
+          state.session = { sessionId: r.attemptId, questionIds: r.questionIds, deadlineAt: r.deadlineAt, serverTime: r.serverTime,
+            name: r.sessionName || '', questionCount: r.questionCount || (r.questionIds || []).length,
+            durationMinutes: r.durationMinutes || 0, totalScore: r.totalScore ?? null, caseGroups: r.caseGroups ?? null };
+          if (api.useRemote) {
+            const paper = await api.getExamPaper(sessionId);
+            state.questions = paper.questions;
+            state.cases = paper.cases || [];
+            if (Number.isFinite(paper.serverClockOffset)) state.serverOffset = paper.serverClockOffset;
+            else {
+              const t = await api.serverTime();
+              state.serverOffset = Date.parse(t.now) - Date.now();
+            }
+          } else {
+            state.questions = r.questionIds.map((id) => d.questionById(id)).filter(Boolean);
+            state.cases = d.cases || [];
+          }
+          state.deadline = new Date(r.deadlineAt).getTime();
+          state.submitKey = newSubmitKey();
+          state.answers = {}; state.revisions = {};
+          state.cursor = Number(r.cursor) || 0;
+          state.navigationRevision = Number(r.navigationRevision) || 0;
+          if (r.reused) {
+            const detail = await api.getAttempt(r.attemptId, (api.currentUserId() || 'S001'));
+            (detail.answers || []).forEach((a) => {
+              state.answers[a.questionId] = a.answer;
+              state.revisions[a.questionId] = a.revision;
+            });
+            state.cursor = Number(detail.cursor ?? state.cursor) || 0;
+            state.navigationRevision = Number(detail.navigationRevision ?? state.navigationRevision) || 0;
+          }
+          showExam();
+        } catch (e) { setFeedback(classEntryStatus, '进入考场失败：' + e.message, 'error'); }
+        finally { state.entering = button.disabled = false; }
+      }
+
+      async function enter(force = false) {
+        if (needsLogin) { location.href = window.PlatformNav.loginHref(); return; }
+        if (state.entering) return;
+        state.entering = enterButton.disabled = true;
+        setFeedback(entryStatus, '正在读取答卷…', 'busy');
+        try {
+          const sid = api.currentUserId() || 'S001';
+          const wantFresh = force && params.get('fresh') === '1';
+          let current = await api.getCurrentMock(sid, mockPaper);
+          /* 从「开始个人模考」直达且要求新卷：放弃未交卷的旧卷，重新按比例随机抽 */
+          if (wantFresh && current.session) {
+            const ok = await confirmAction({
+              title: '重新抽卷？',
+              message: '上一场个人模考还没交卷，重新抽卷会放弃已答内容。',
+              confirmLabel: '重新抽卷', danger: true
+            });
+            if (!ok) {
+              showMockEntry(current.session);
+              setFeedback(entryStatus);
+              return;
+            }
+            current = { ...current, session: null };
+          }
+          /* force 来自「开始个人模考」直达：有未交卷的会话就续答，没有就抽新卷 */
+          if (!force && !!current.session !== mockInProgress) {
+            showMockEntry(current.session);
+            setFeedback(entryStatus);
+            return;
+          }
+          const s = current.session || await api.startMock({ studentId: sid, paper: mockPaper, fresh: wantFresh });
+          showMockEntry(s);
+          if (!await claimAttempt(s.sessionId)) {
+            setFeedback(entryStatus, '已取消：请回到刚才那个标签页继续作答。', 'warn');
+            return;
+          }
+          state.mode = 'mock';
+          state.session = s;
+          let resumed = null;
+          state.answers = {}; state.revisions = {};
+          state.cursor = Number(s.cursor) || 0;
+          const paper = await api.getMockPaper(s.sessionId);
+          state.questions = paper.questions;
+          state.cases = paper.cases || [];
+          if (current.session) {
+            resumed = await api.getMock(s.sessionId);
+            const saved = Array.isArray(resumed.answers)
+              ? Object.fromEntries(resumed.answers.map((a) => [a.questionId, a])) : (resumed.answers || {});
+            Object.entries(saved).forEach(([qid, v]) => {
+              state.answers[qid] = v.answer;
+              state.revisions[qid] = v.revision;
+            });
+            state.cursor = Number(resumed?.session?.cursor) || state.cursor;
+          }
+          if (api.useRemote) {
+            const t = await api.serverTime();
+            state.serverOffset = Date.parse(t.now) - Date.now();
+          }
+          state.deadline = new Date(resumed?.session?.deadlineAt || s.deadlineAt).getTime();
+          state.submitKey = resumed?.session?.submitKey || newSubmitKey();
+          showExam();
+        } catch (e) { setFeedback(entryStatus, '进入模考失败：' + e.message, 'error'); }
+        finally { state.entering = enterButton.disabled = false; }
+      }
+
+      function showExam() {
+        if (!state.questions.length) throw new Error('试卷没有可显示的题目');
+        /* 游标只用于恢复上次浏览位置，未答题可以跳过或回到原题。 */
+        state.index = Math.min(Math.max(Number(state.cursor) || 0, 0), state.questions.length - 1);
+        /* BUG-03：班级考试一律显示真实场次名与卷面信息；只有个人模考才用默认文案。 */
+        if (state.mode === 'exam' && state.session?.name) {
+          document.getElementById('session-name').textContent = state.session.name;
+          const bits = [];
+          if (state.session.questionCount) bits.push(state.session.questionCount + ' 小题');
+          if (state.session.caseGroups) bits.push(state.session.caseGroups + ' 组案例');
+          if (state.session.totalScore) bits.push('卷面 ' + state.session.totalScore + ' 分');
+          if (state.session.durationMinutes) bits.push('限时 ' + state.session.durationMinutes + ' 分钟');
+          document.getElementById('session-meta').textContent = bits.join(' · ');
+        }
+        document.getElementById('waiting-card').hidden = document.getElementById('session-list-card').hidden = true;
+        document.getElementById('exam-page-head').hidden = true;
+        document.getElementById('exam-section').style.display = '';
+        document.body.classList.add('exam-in-progress');
+        /* BUG-10：班级考试不再复用模考的“已恢复保存的答案”，避免两种场景混淆。 */
+        const answered = Object.keys(state.answers).length;
+        showSave(state.mode === 'exam'
+          ? (answered ? `已恢复本场作答（${answered} 题）` : '本场尚未作答')
+          : (answered ? '已恢复保存的答案' : '尚未作答'));
+        restorePending(); renderQuestion(); renderSheet();
+        document.getElementById('q-title').focus();
+        const tick = () => {
+          const remaining = Math.max(0, Math.ceil((state.deadline - (Date.now() + state.serverOffset)) / 1000));
+          document.getElementById('timer').textContent = window.AICore.formatClock(remaining);
+          if (remaining === 0 && Date.now() >= state.submitRetryAt) submit(true);
+        };
+        clearInterval(state.timer);
+        state.timer = setInterval(tick, 1000);
+        tick();
+      }
+
+      function renderQuestion() {
+        const q = state.questions[state.index];
+        document.getElementById('q-title').textContent = `第 ${state.index + 1} / ${state.questions.length} 题`;
+
+        const mc = document.getElementById('material-card');
+        const c = q.caseId && (state.cases || d.cases || []).find((x) => x.id === q.caseId);
+        if (c) {
+          mc.innerHTML = `<div class="material"><h3>${esc(c.title)}</h3>${window.AICore.materialHtml(c.material)}</div>`;
+        }
+        mc.hidden = !c;
+
+        const chosen = state.answers[q.id] || [];
+        const body = document.getElementById('question-body');
+        const inputType = q.type === 'multiple' ? 'checkbox' : 'radio';
+        body.innerHTML = `<div class="question">
+          <div class="stem"><strong class="question-type">${esc(questionTypeLabel(q.type))}</strong><span class="stem-text">${esc(cleanStem(q.stem))}</span></div>
+          <div class="options" role="group" aria-label="选项">
+            ${q.options.map((o) => `<label class="option ${chosen.includes(o.id) ? 'selected' : ''}">
+              <input type="${inputType}" name="q-${esc(q.id)}" value="${esc(o.id)}" ${chosen.includes(o.id) ? 'checked' : ''} />
+              <span class="oid">${esc(o.id)}</span><span>${esc(o.text)}</span></label>`).join('')}
+          </div>
+        </div>`;
+
+        document.getElementById('clear-answer').onclick = () => saveAnswer(q, []);
+        body.querySelectorAll('.options input').forEach((el) => {
+          el.onchange = () => {
+            const id = el.value;
+            let next;
+            if (q.type === 'multiple') {
+              const cur = state.answers[q.id] || [];
+              next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+            } else { next = [id]; }
+            saveAnswer(q, next);
+          };
+        });
+        updateQuestionControls();
+      }
+
+      function updateQuestionControls() {
+        const clear = document.getElementById('clear-answer');
+        const answered = !!state.answers[state.questions[state.index].id]?.length;
+        /* 用 data-hidden 切换 visibility，按钮宽度常驻：选答案时不会把下面的内容顶开 */
+        clear.dataset.hidden = String(!answered);
+        clear.disabled = state.advancing;
+        clear.tabIndex = answered ? 0 : -1;
+        prevButton.disabled = state.index === 0 || state.advancing;
+        nextButton.disabled = state.index === state.questions.length - 1 || state.advancing;
+        nextButton.textContent = !answered && !nextButton.disabled ? '跳过，下一题' : '下一题';
+        submitButton.disabled = state.advancing;
+        document.querySelectorAll('#question-body .options input').forEach(input => { input.disabled = state.advancing; });
+        document.querySelectorAll('#answer-sheet button').forEach(button => { button.disabled = state.advancing; });
+      }
+
+      const BATCH_MAX = 20;
+      /* 合并窗口 2.5 秒：发布网关单请求固定开销约 1.8 秒，窗口太短会在开考瞬间放大请求数。
+         体验靠“即时显示已保存”解决，而不是靠缩短窗口。 */
+      const BATCH_WINDOW_MS = 2500;
+      const sameAnswer = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+      function acknowledge(questionId, item) {
+        if (state.pending.get(questionId) === item) state.pending.delete(questionId);
+        try { window.ExamDrafts.acknowledge(state.session.sessionId, questionId, item.draft.id); }
+        catch { /* 服务端已确认，本地存储不可写不影响已保存答案。 */ }
+      }
+
+      function restorePending() {
+        let drafts;
+        try { drafts = window.ExamDrafts.read(state.session.sessionId); }
+        catch { showSave('无法读取本机待传答案，请检查浏览器存储。', 'warn'); return; }
+        for (const [id, draft] of drafts) {
+          const q = state.questions.find(item => item.id === id);
+          if (!q) continue;
+          if (sameAnswer(state.answers[id], draft.answer)) {
+            try { window.ExamDrafts.acknowledge(state.session.sessionId, id, draft.id); } catch {}
+            continue;
+          }
+          saveAnswer(q, draft.answer, draft);
+        }
+      }
+
+      function saveAnswer(q, next, restored) {
+        if (state.finished || state.syncClosed) return;
+        const draft = restored || { id: newSubmitKey(), answer: next };
+        state.answers[q.id] = next;
+        state.pending.set(q.id, { q, next, draft });
+        try { window.ExamDrafts.put(state.session.sessionId, q.id, draft); }
+        catch { state.draftStoreOk = false; }
+        if (state.questions[state.index]?.id === q.id) {
+          document.querySelectorAll('#question-body .option').forEach(el => {
+            const input = el.querySelector('input');
+            input.checked = next.includes(input.value);
+            el.classList.toggle('selected', input.checked);
+          });
+          updateQuestionControls();
+        }
+        renderSheet();
+        /* 班级考试（服务端模式）走合并提交；个人模考与本地演示保留逐题保存 */
+        if (state.mode === 'exam' && api.useRemote) {
+          /* 落笔即显示“已保存”：答案已经写进本机草稿，后台再合并同步。
+             真正的同步失败会把文案改成“待同步”并保留重试按钮，不会把失败说成成功。 */
+          if (!state.submitting) {
+            showSave(state.draftStoreOk ? '已保存' : '浏览器无法保留待传答案，请保持页面打开。',
+              state.draftStoreOk ? 'ok' : 'warn');
+            saveStatus.title = state.draftStoreOk ? '已保存在本机，正在后台同步到服务器' : '';
+          }
+          updateRetryButton();
+          if (state.pending.size >= BATCH_MAX) {
+            if (state.saveTimer) { clearTimeout(state.saveTimer); state.saveTimer = null; }
+            return flushBatch();
+          }
+          scheduleFlush(BATCH_WINDOW_MS);
+          return state.flushing || Promise.resolve();
+        }
+        if (state.saving.has(q.id)) return state.saving.get(q.id);
+        if (!state.submitting) showSave('正在保存答案…', 'busy');
+        const work = flushQuestion(q).finally(() => {
+          state.saving.delete(q.id);
+          updateRetryButton();
+        });
+        state.saving.set(q.id, work);
+        updateRetryButton();
+        return work;
+      }
+
+      function scheduleFlush(delay) {
+        if (state.saveTimer) clearTimeout(state.saveTimer);
+        state.saveTimer = setTimeout(() => { state.saveTimer = null; flushBatch(); }, delay);
+      }
+
+      function batchItems(entries) {
+        return entries.map(([questionId, item]) => ({
+          questionId, answer: item.next, revision: (state.revisions[questionId] || 0) + 1
+        }));
+      }
+
+      function acceptBatch(response, entries) {
+        const sent = new Map(entries);
+        for (const row of response.results || []) {
+          const item = sent.get(row.questionId);
+          if (!item) continue;
+          if (row.ok) {
+            state.revisions[row.questionId] = row.revision;
+            if (sameAnswer(item.next, row.answer)) acknowledge(row.questionId, item);
+          } else if (row.serverRevision !== undefined) {
+            state.revisions[row.questionId] = row.serverRevision - 1;
+            if (sameAnswer(item.next, row.serverAnswer)) acknowledge(row.questionId, item);
+          }
+        }
+        state.retryDelay = 0;
+        state.saveFailed = false;
+        renderSheet();
+        if (state.submitting) return;
+        if (state.pending.size) {
+          showSave('还有 ' + state.pending.size + ' 题待同步', 'warn');
+          if (!state.advancing) scheduleFlush(750);
+        } else {
+          showSave('已保存 · ' + new Date(response.savedAt).toLocaleTimeString('zh-CN'), 'ok');
+        }
+      }
+
+      function flushBatch() {
+        if (state.mode !== 'exam' || !api.useRemote || !state.session || state.finished || state.syncClosed) return Promise.resolve();
+        if (state.flushing) return state.flushing;
+        if (!state.pending.size) return Promise.resolve();
+        const entries = [...state.pending.entries()].slice(0, BATCH_MAX);
+        state.flushing = (async () => {
+          try {
+            const response = await api.saveAttemptAnswers(state.session.sessionId, batchItems(entries));
+            acceptBatch(response, entries);
+            state.conflictRetry = 0;
+          } catch (e) {
+            if (e.status === 409) {
+              /* BUG-13：409 不等于整场作废。压测中的真实场景是“请求已在服务端落库、响应在公网丢包”，
+                 客户端拿旧 revision 重试就吃到 409；此时直接停会白丢后面的答案。
+                 先拉一次服务端答卷对账：仍在作答且未到截止就拉平修订号续传，确实锁卷/超时才停止。 */
+              const stillOpen = await reconcileAfter409();
+              if (!state.pending.size) {
+                /* 对账后确认每一题服务端都已落库：不判失败、也不再重试。 */
+                if (!state.submitting) showSave('答案已保存 · 已按服务端版本对账', 'ok');
+              } else if (stillOpen && (state.conflictRetry || 0) < 2) {
+                state.conflictRetry = (state.conflictRetry || 0) + 1;
+                if (!state.submitting) showSave('保存冲突，已按服务端版本对账，继续同步…', 'warn');
+                scheduleFlush(900);
+              } else {
+                state.syncClosed = true;
+                if (!state.submitting) {
+                  showSave(e.message ? '本场已停止保存：' + e.message + '。待传答案仍保留在本机。'
+                    : '本场已停止保存，待传答案仍保留在本机。', 'warn');
+                }
+              }
+            } else {
+              state.retryDelay = Math.min(15000, state.retryDelay ? Math.round(state.retryDelay * 1.7) : 1500);
+              state.saveFailed = true;
+              renderSheet();
+              if (!state.submitting) {
+                showSave('暂未收到保存确认，待同步 ' + state.pending.size + ' 题。', 'warn');
+                scheduleFlush(state.retryDelay + Math.random() * 500);
+              }
+            }
+          } finally {
+            state.flushing = null;
+            updateRetryButton();
+          }
+        })();
+        return state.flushing;
+      }
+
+      /* 与服务端答卷对账：修订号拉平、已落库的答案直接确认，返回“答卷是否仍在作答”。 */
+      async function reconcileAfter409() {
+        if (!state.session || !api.useRemote) return false;
+        let detail;
+        try {
+          detail = await api.getAttempt(state.session.sessionId, api.currentUserId() || 'S001');
+        } catch (e) { return false; }
+        const attempt = (detail && detail.attempt) || {};
+        const deadline = Date.parse(attempt.deadlineAt || '');
+        const expired = Number.isFinite(deadline) && Date.now() + (state.serverOffset || 0) >= deadline;
+        const open = attempt.status === '作答中' && !expired;
+        const byId = new Map((detail.answers || []).map((row) => [row.questionId, row]));
+        for (const [questionId, item] of state.pending) {
+          const row = byId.get(questionId);
+          if (!row) continue;
+          state.revisions[questionId] = row.revision;
+          if (sameAnswer(item.next, row.answer)) acknowledge(questionId, item);
+        }
+        renderSheet();
+        return open && !!state.pending.size;
+      }
+
+      async function flushQuestion(q) {
+        while (state.pending.has(q.id)) {
+          const item = state.pending.get(q.id);
+          const revision = (state.revisions[q.id] || 0) + 1;
+          try {
+            const save = state.mode === 'exam' ? api.saveAttemptAnswer : api.saveMockAnswer;
+            const r = await save(state.session.sessionId, q.id, item.next, revision);
+            state.revisions[q.id] = r.revision;
+            acknowledge(q.id, item);
+            renderSheet();
+            if (!state.submitting) {
+              if (state.pending.size) showSave(`还有 ${state.pending.size} 题待同步`, 'warn');
+              else showSave((api.useRemote ? '已保存 · ' : '已保存到当前浏览器 · ') + new Date(r.savedAt).toLocaleTimeString('zh-CN'), 'ok');
+            }
+          } catch (e) {
+            if (e.serverRevision) {
+              state.revisions[q.id] = e.serverRevision - 1;
+              if (JSON.stringify(item.next) === JSON.stringify(e.serverAnswer)) {
+                acknowledge(q.id, item);
+                state.revisions[q.id] = e.serverRevision;
+                if (!state.pending.size && !state.submitting) showSave('答案已同步。', 'ok');
+                continue;
+              }
+            }
+            if (!state.submitting) showSave('待同步 ' + state.pending.size + ' 题。请重试保存。', 'warn');
+            break;
+          }
+        }
+      }
+
+      function updateRetryButton() {
+        const busy = state.saving.size || state.flushing || state.saveTimer;
+        retryButton.style.display = state.pending.size && !busy && !state.submitting && !state.syncClosed && !state.finished ? '' : 'none';
+      }
+
+      function renderSheet() {
+        const sheet = document.getElementById('answer-sheet');
+        const scroll = sheet.scrollTop;
+        /* 窗口期内的答案已写进本机草稿，按“已保存”显示；只有同步真的失败才标“待同步”。 */
+        const savedCount = state.questions.filter(q => state.answers[q.id]?.length).length;
+        const pending = state.saveFailed ? state.pending.size : 0;
+        document.getElementById('sheet-count').textContent = `已保存 ${savedCount} / ${state.questions.length}`
+          + (pending ? ` · 待同步 ${pending}` : '');
+        const track = document.getElementById('sheet-track');
+        track.max = state.questions.length;
+        track.value = savedCount;
+        sheet.innerHTML = state.questions.map((q, i) => {
+          const answered = (state.answers[q.id] || []).length > 0;
+          const pending = state.saveFailed && state.pending.has(q.id);
+          const cls = [pending ? 'pending' : answered ? 'answered' : '', i === state.index ? 'current' : ''].join(' ');
+          const text = `第 ${i + 1} 题，${pending ? '待同步' : answered ? '已保存' : '未答'}`;
+          return `<button type="button" class="sheet-cell ${cls}" data-index="${i}" aria-label="${esc(text)}" ${i === state.index ? 'aria-current="true"' : ''}>${i + 1}</button>`;
+        }).join('');
+        sheet.onclick = (event) => {
+          const cell = event.target.closest('button[data-index]');
+          if (cell) moveTo(Number(cell.dataset.index));
+        };
+        sheet.scrollTop = scroll;
+        const current = sheet.querySelector('.current');
+        if (sheetOpen() && current) {
+          const bounds = sheet.getBoundingClientRect();
+          const cell = current.getBoundingClientRect();
+          if (cell.bottom > bounds.bottom) sheet.scrollTop += cell.bottom - bounds.bottom + 4;
+          else if (cell.top < bounds.top) sheet.scrollTop -= bounds.top - cell.top + 4;
+        }
+      }
+      function goTo(next) {
+        state.index = next;
+        renderQuestion();
+        renderSheet();
+        document.getElementById('q-title').focus();
+      }
+
+      function cancelSaveTimer() {
+        if (state.saveTimer) clearTimeout(state.saveTimer);
+        state.saveTimer = null;
+      }
+
+      async function moveTo(index) {
+        if (state.finished || state.advancing || state.submitting || index === state.index || !state.questions[index]) return;
+        state.advancing = true;
+        updateQuestionControls();
+        try {
+          if (state.mode === 'exam' && api.useRemote) {
+            cancelSaveTimer();
+            await state.flushing;
+            cancelSaveTimer();
+            const entries = [...state.pending.entries()].slice(0, BATCH_MAX);
+            const r = await api.advanceAttempt(state.session.sessionId, state.questions[state.index].id,
+              index, batchItems(entries), state.navigationRevision);
+            state.navigationRevision = r.navigationRevision ?? state.navigationRevision;
+            if (entries.length) acceptBatch(r, entries);
+            if (!r.moved && r.failed) {
+              showSave('答案尚未全部确认，已停留在本题。请再试一次。', 'warn');
+              return;
+            }
+            if (!state.submitting && !state.finished) goTo(r.cursor);
+          } else {
+            const advance = state.mode === 'exam' ? api.advanceAttempt : api.advanceMock;
+            const r = await advance(state.session.sessionId, state.questions[state.index].id, index);
+            if (!state.submitting) goTo(r.cursor);
+          }
+        } catch (e) {
+          if (e.details?.closed) state.syncClosed = true;
+          if (e.details?.navigationRevision !== undefined) state.navigationRevision = e.details.navigationRevision;
+          if (!state.finished) showSave('切换题目失败：' + e.message + (state.pending.size ? '。待传答案仍保留在本机。' : ''), 'warn');
+        } finally {
+          state.advancing = false;
+          updateQuestionControls();
+          updateRetryButton();
+          if (state.pending.size && !state.syncClosed && !state.submitting && !state.finished && state.mode === 'exam' && api.useRemote) {
+            scheduleFlush(Math.max(1500, state.retryDelay));
+          }
+        }
+      }
+
+      async function submit(auto) {
+        if (!state.session || state.finished || state.submitting || !auto && (state.advancing || state.confirming)) return;
+        if (!auto) {
+          const unanswered = state.questions.filter(q => !state.answers[q.id]?.length).length;
+          state.confirming = true;
+          const confirmed = await confirmAction({
+            title: '确认交卷？',
+            message: (unanswered ? `还有 ${unanswered} 题未答。` : '') + '交卷后无法修改答案。',
+            confirmLabel: '交卷', danger: true
+          });
+          state.confirming = false;
+          if (!confirmed || state.submitting) return;
+        } else if (state.confirming) {
+          dismissConfirmation();
+        }
+        state.submitting = true;
+        const section = document.getElementById('exam-section');
+        paperShell.inert = true;
+        updateRetryButton();
+        showSave(auto ? '考试时间已到，正在自动交卷…' : '正在交卷，请稍候…', 'busy');
+        try {
+          cancelSaveTimer();
+          /* 自动交卷也要先把已作答但未确认的批次发出去：服务端会在锁卷前兜底落库，
+             学生最后几秒的答案不会再因为合并窗口而丢失。自动交卷不弹确认框。 */
+          await state.flushing;
+          await Promise.all(state.saving.values());
+          if (!auto && state.pending.size) {
+            await retryPending();
+            if (state.pending.size) {
+              const go = await confirmAction({
+                title: '还有答案待同步',
+                message: `还有 ${state.pending.size} 题没有收到保存确认。现在交卷会把本机待传答案随交卷一并发给服务器，由服务器统一落库。`,
+                confirmLabel: '仍然交卷', danger: true
+              });
+              if (!go) { showSave('已取消交卷，请重试保存后再交卷', 'warn'); return; }
+            }
+          }
+          const entries = [...state.pending.entries()];
+          const r = state.mode === 'exam'
+            ? await api.submitAttempt(state.session.sessionId, state.submitKey, batchItems(entries), auto)
+            : await api.submitMock(state.session.sessionId, state.submitKey, batchItems(entries), auto);
+          for (const id of r.confirmedDrafts || []) {
+            const entry = entries.find(([qid]) => qid === id);
+            if (entry) acknowledge(id, entry[1]);
+          }
+          state.finished = true;
+          cancelSaveTimer();
+          /* 交卷后释放单标签页租约，换台标签页查看成绩不受影响 */
+          if (window.ExamGuard) window.ExamGuard.release();
+          section.style.display = 'none';
+          document.body.classList.remove('exam-in-progress');
+          clearInterval(state.timer);
+          const report = r.report || (r.raw != null ? r : null);
+          const submitted = document.getElementById('submitted-card');
+          const title = document.getElementById('submitted-title');
+          const paperName = state.mode === 'mock' ? mockLabel : '班级考试';
+          const unresolved = new Set(state.pending.keys());
+          try { window.ExamDrafts.read(state.session.sessionId).forEach(([id]) => unresolved.add(id)); }
+          catch { state.draftStoreOk = false; }
+          const unconfirmed = unresolved.size;
+          title.textContent = unconfirmed ? '已收卷，有答案未确认'
+            : r.auto || auto ? '已自动交卷' : '交卷成功';
+          const drafts = document.getElementById('submitted-drafts');
+          drafts.hidden = !unconfirmed;
+          drafts.textContent = unconfirmed
+            ? '有 ' + unconfirmed + ' 题未收到保存确认。' + (state.draftStoreOk
+              ? '待传记录仍在本机，请保留此浏览器，并向监考教师说明考试场次及交卷时间。'
+              : '浏览器未能留存全部记录，请保持页面打开并联系监考教师。')
+            : '';
+          /* 个人模考交卷即出分，没有「按场次开放解析」这回事，文案要与成绩页一致。 */
+          const metaNote = state.mode === 'mock'
+            ? ' · 成绩已生成，可在「我的成绩」查看报告'
+            : r.visibility && r.visibility.analysisVisible ? ''
+              : ' · 答案与解析将在原定结束时间后按场次安排开放';
+          document.getElementById('submitted-meta').textContent = report
+            ? paperName + metaNote
+            : paperName + ' · 成绩待公布';
+          document.getElementById('submitted-metrics').hidden = !report;
+          if (report) {
+            document.getElementById('r-raw').textContent = report.raw;
+            document.getElementById('r-report').textContent = report.reportScore ?? '—';
+            document.getElementById('r-wrong').textContent = report.wrongCount ?? '—';
+            document.getElementById('r-unanswered').textContent = report.unanswered ?? '—';
+          }
+          document.getElementById('submitted-link').textContent = report ? '查看详细报告' : '查看考试记录';
+          /* 回执由服务端在磁盘提交后生成；重复交卷也会带回同一编号。 */
+          const receipt = document.getElementById('submitted-receipt');
+          if (r.receiptNo) {
+            document.getElementById('receipt-no').textContent = r.receiptNo;
+            const stamp = r.submittedAt || r.lockedAt;
+            document.getElementById('receipt-meta').textContent = '场次：' + document.getElementById('session-name').textContent
+              + ' · 服务端交卷时间：' + (stamp ? new Date(stamp).toLocaleString('zh-CN') : '未返回');
+            receipt.hidden = false;
+          } else receipt.hidden = true;
+          submitted.hidden = false;
+          title.focus();
+        } catch (e) {
+          if (auto && e.status === 425) {
+            state.submitRetryAt = Date.now() + Math.max(100, Number(e.retryInMs) || 1000);
+            showSave('等待服务器到点收卷，请保持此页面打开。', 'busy');
+          } else {
+            state.submitRetryAt = Date.now() + 3000 + Math.random() * 2500;
+            showSave('交卷尚未确认：' + e.message + '。请保留此页面并重试。', 'error');
+          }
+        }
+        finally {
+          state.submitting = false;
+          paperShell.inert = false;
+          updateRetryButton();
+        }
+      }
+
+      window.addEventListener('online', () => {
+        if (!state.session || state.finished) return;
+        if (Date.now() + state.serverOffset >= state.deadline) {
+          state.submitRetryAt = 0;
+          submit(true);
+        } else {
+          retryPending();
+        }
+      });
+
+      /* 按钮回调不能直接挂 enter：onclick 会把 MouseEvent 当成 force 传入，
+         带 ?fresh=1 的页面点「继续」会被误判为「重新抽卷」。 */
+      document.getElementById('enter-btn').onclick = () => enter(false);
+      /* 被另一个标签页接管：立即停保存，避免把旧状态写回服务端；用户可随时在本页抢回。 */
+      if (window.ExamGuard) {
+        window.ExamGuard.onLost(async () => {
+          state.syncClosed = true;
+          cancelSaveTimer();
+          if (!state.finished) showSave('本页已暂停保存：这份答卷正在另一个标签页作答。', 'warn');
+          const take = await confirmAction({
+            title: '另一个标签页接管了这份答卷',
+            message: '为避免答案互相覆盖，本页已停止保存。若想回到本页作答，请在这里接管，另一个页面会立即暂停。',
+            confirmLabel: '在本页接管'
+          });
+          if (!take) return;
+          window.ExamGuard.claim(claimedAttempt, { steal: true });
+          state.syncClosed = false;
+          showSave('已在本页接管，继续作答。', 'ok');
+          if (state.pending.size) flushBatch();
+        });
+      }
+      prevButton.onclick = () => moveTo(state.index - 1);
+      nextButton.onclick = () => moveTo(state.index + 1);
+      submitButton.onclick = () => submit(false);
+      const retryPending = async () => {
+        if (state.mode === 'exam' && api.useRemote) {
+          cancelSaveTimer();
+          await state.flushing;
+          if (state.pending.size && !state.syncClosed) await flushBatch();
+          return;
+        }
+        const items = [...state.pending.values()];
+        for (const item of items) await saveAnswer(item.q, item.next);
+      };
+      retryButton.onclick = retryPending;
+      /* 复制回执号：学生要把编号发给监考，剪贴板不可用时退回选中文本。 */
+      document.getElementById('copy-receipt').onclick = async (event) => {
+        const button = event.currentTarget;
+        const text = document.getElementById('receipt-no').textContent.trim();
+        if (!text) return;
+        try {
+          if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); button.textContent = '已复制'; }
+          else throw new Error('clipboard unavailable');
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(document.getElementById('receipt-no'));
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          button.textContent = '请长按复制';
+        }
+        setTimeout(() => { button.textContent = '复制'; }, 2200);
+      };
+      if (mockMode) {
+        /* 从自由练习直接进入时带 start=1：跳过说明页立即抽题开考或续答 */
+        if (params.get('start') === '1' && !needsLogin) enter(true);
+        else readMockEntry();
+        window.addEventListener('pageshow', event => { if (event.persisted) readMockEntry(); });
+      } else {
+        renderSessions();
+        matchMedia('(max-width: 699px)').addEventListener('change', () => {
+          if (!state.session && !state.entering) renderSessions();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

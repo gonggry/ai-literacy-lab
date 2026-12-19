@@ -1,0 +1,130 @@
+/* 命题范围与知识点详情：阅读优先的排版。 */
+.knowledge-page, .detail-page {
+  width: calc(100% - var(--gutter) * 2);
+  max-width: calc(var(--maxw) - var(--gutter) * 2);
+  margin: 34px auto 56px;
+}
+.detail-page { max-width: 820px; }
+.scope-header { margin-bottom: 22px; padding: 2px 0 18px; border-bottom: 1px solid var(--line-strong); }
+.scope-header h1 {
+  margin: 6px 0 0; font-family: var(--serif); font-weight: 700;
+  font-size: clamp(1.9rem, 3.1vw, 2.5rem); letter-spacing: -.01em; color: var(--g900);
+}
+.scope-header p, .scope-header a, .detail-time { margin: 0; color: var(--faint); font-size: .8125rem; }
+.scope-header p { letter-spacing: .16em; font-weight: 600; color: var(--g700); }
+.scope-header a { text-decoration: underline; text-underline-offset: .18em; }
+.scope-header .detail-time { margin-top: 9px; color: var(--faint); }
+.scope-body { padding: clamp(16px, 2.8vw, 30px); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.knowledge-tab {
+  margin-bottom: 10px; font-family: var(--serif); font-size: 1.16rem; font-weight: 700; color: var(--g900);
+}
+.knowledge-group { border-bottom: 1px solid var(--line); }
+.knowledge-group:first-child { border-top: 1px solid var(--line); }
+.knowledge-group > summary, .sub-group > summary {
+  min-height: 52px; padding: 10px 14px; list-style: none; cursor: pointer;
+  display: flex; align-items: center; gap: 10px; transition: background .16s;
+}
+.knowledge-group > summary { font-family: var(--serif); font-size: 1.06rem; font-weight: 700; color: var(--g900); }
+.knowledge-group[open] > summary { background: var(--g050); color: var(--g800); }
+.knowledge-page summary:hover { background: var(--g050); }
+.knowledge-page summary:focus-visible { outline-offset: -3px; }
+.knowledge-page summary::-webkit-details-marker { display: none; }
+.knowledge-page summary .count { margin-left: auto; color: var(--faint); font-size: .75rem; white-space: nowrap; font-weight: 500; letter-spacing: .04em; }
+.knowledge-page summary::after, .module-row::after {
+  content: ''; width: 7px; height: 7px; flex: 0 0 7px;
+  border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); opacity: .55;
+}
+.knowledge-page details[open] > summary::after { transform: rotate(135deg); }
+.knowledge-page summary::after { transition: transform .18s ease; }
+.group-body { padding: 6px 14px 10px; }
+.sub-group + .sub-group { border-top: 1px solid var(--line); }
+.sub-group > summary { padding-left: 6px; font-weight: 600; }
+.module-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 46px; padding: 9px 10px; border-bottom: 1px solid var(--line); color: var(--ink);
+}
+.module-row:last-child { border-bottom-color: transparent; }
+.module-row:hover, .module-row:focus-visible {
+  background: var(--g050); color: var(--g700); text-decoration: none;
+}
+.detail-label {
+  margin: 24px 0 10px; padding-left: 12px; border-left: 3px solid var(--g700);
+  font-family: var(--serif); font-size: 1.14rem; font-weight: 700; color: var(--g900);
+}
+.detail-label:first-child { margin-top: 0; }
+.detail-page .requirement-list { margin: 0 0 16px; padding-left: 1.5em; font-size: .97rem; line-height: 1.95; color: var(--ink); }
+.requirement-list { margin: 0 0 14px; padding-left: 1.5em; line-height: 1.85; overflow-wrap: anywhere; }
+.requirement-list li + li { margin-top: 8px; }
+.requirement-list a { text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 540px) {
+  .knowledge-page, .detail-page { margin-top: 22px; }
+  .group-body { padding-inline: 7px; }
+  .knowledge-group > summary { padding-inline: 10px; }
+}
+
+.resource-filters {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 10px 16px; padding: 12px; border-radius: var(--radius); background: var(--g050);
+}
+.resource-filters label {
+  display: grid; gap: 4px; min-width: 0; color: var(--g900);
+  font-size: .8125rem; font-weight: 600;
+}
+.resource-filters select { width: 100%; min-width: 0; }
+.resource-count { margin: 12px 4px 0; color: var(--muted); font-size: .8125rem; }
+.resource-list, .point-resources { list-style: none; margin: 0; padding: 0; }
+.resource-entry, .point-resources li { padding: 13px 4px; border-bottom: 1px solid var(--line); }
+.resource-entry:last-child, .point-resources li:last-child { border-bottom: 0; }
+.resource-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  color: var(--muted); font-size: .8125rem;
+}
+.resource-kind {
+  padding: 1px 7px; border-radius: 4px;
+  background: var(--g050); color: var(--g800); font-weight: 600;
+}
+.resource-title, .point-resources a {
+  display: inline-block; margin-top: 4px; color: var(--g800);
+  font-weight: 700; line-height: 1.55; overflow-wrap: anywhere;
+}
+.resource-title span { font-weight: 400; }
+.resource-entry p, .point-resources p { margin: 4px 0 0; line-height: 1.65; font-size: .9rem; }
+.resource-entry .resource-access, .point-resource-meta { color: var(--muted); font-size: .8125rem; }
+.resource-more { margin: 6px 0 14px; }
+.resource-more[hidden] { display: none; }
+.point-resource-meta { display: block; margin-top: 2px; line-height: 1.6; }
+.point-explanation { margin: 0 0 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.detail-actions { margin: 12px 0; font-size: .875rem; }
+.detail-actions a { text-decoration: underline; text-underline-offset: .2em; }
+.syllabus-details { margin-top: 18px; border-top: 1px solid var(--line); }
+.syllabus-details > summary { cursor: pointer; padding: 12px 0; color: var(--g800); font-weight: 600; }
+.syllabus-details > p { line-height: 1.8; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .resource-filters { grid-template-columns: minmax(0, 1fr); }
+  .resource-entry, .point-resources li { padding-block: 12px; }
+}
+
+.scope-jumps {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px;
+}
+.scope-header .scope-jumps a {
+  display: inline-flex; align-items: center; min-height: 40px; color: var(--g800);
+  font-size: .875rem; font-weight: 600; text-decoration-thickness: 1px;
+}
+.point-goal, .point-misconception {
+  margin: 0; padding: 12px 15px; border-left: 3px solid var(--g700);
+  background: var(--g050); color: var(--ink); line-height: 1.75;
+}
+.point-goal strong, .point-misconception strong {
+  display: block; margin-bottom: 2px; color: var(--g800); font-size: .85rem;
+}
+.point-misconception {
+  border-color: var(--line-strong); background: transparent;
+}
+.point-explanation p { margin: 0 0 .75em; }
+.point-scenario { padding: 12px 15px; border: 1px solid var(--line); border-radius: var(--radius); }
+.point-scenario p { margin: 0; line-height: 1.75; }
+.point-scenario summary { padding-block: 6px; color: var(--g800); cursor: pointer; font-weight: 600; }
+.point-scenario details { margin-top: 6px; }
+.point-scenario details[open] > p { margin: 4px 0; color: var(--muted); }
+.point-practice { margin: 18px 0 10px; }
