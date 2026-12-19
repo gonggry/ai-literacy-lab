@@ -200,13 +200,13 @@
   }
   window.PlatformNav = { loginHref, isStaff, setFeedback, confirmAction, dismissConfirmation };
 
-  /* 第六项「演示说明」介绍公开例题与演示材料，用实心按钮与其余文字导航区分，
+  /* 第六项「样卷材料」是省级统测的官方文件入口，用实心按钮与其余文字导航区分，
      使学生在成绩页附近能一眼看到；其余五项保持原有文字链接样式。 */
   const links = [
     ['index.html', '首页', 'index'], ['learn.html', '学习模块', 'learn'],
     ['practice.html', '自由练习', 'practice'], ['exam.html', '班级考试', 'exam'],
     ['result.html', '我的成绩', 'result'],
-    ['sample.html', '演示说明', 'sample', true]
+    ['sample.html', '样卷材料', 'sample', true]
   ];
   const NAV_CTA_ICON = '<svg class="nav-cta-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"'
     + ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
@@ -397,8 +397,8 @@
         <div class="footer-top">
           <div>
             <div class="footer-brand"><img src="${prefix}assets/logo-wordmark.png" alt="浙江师范大学" /></div>
-            <p class="footer-about">浙江师范大学人工智能素养学习与测试平台，支持自主学习、自由练习、班级考试与成绩分析。</p>
-            <p class="footer-copy">浙江师范大学 · 课程开源示例${demo ? ' · 演示模式，数据仅供体验' : ''}</p>
+            <p class="footer-about">浙江师范大学人工智能素养学习与测试平台，用于本科生课程自主学习、自由练习，以及学校统一组织的模拟考试。</p>
+            <p class="footer-copy">© 2026 浙江师范大学${demo ? ' · 演示模式，数据仅供体验' : ''}</p>
           </div>
           <div>
             <h4>学习</h4>
@@ -406,7 +406,7 @@
               <li><a href="${prefix}learn.html">学习模块</a></li>
               <li><a href="${prefix}practice.html">自由练习</a></li>
               <li><a href="${prefix}result.html">我的成绩</a></li>
-              <li><a href="${prefix}sample.html">演示说明</a></li>
+              <li><a href="${prefix}sample.html">样卷材料</a></li>
             </ul>
           </div>
           <div>

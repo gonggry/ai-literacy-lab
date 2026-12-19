@@ -304,7 +304,7 @@
   // 判断题的「正确/错误」是语义标签，保持原序；引用选项字母的题干会被 dependsOnOrder 跳过。
   function sessionQuestion(q, seed, opts = {}) {
     if (!q) return q;
-    /* 演示样卷默认保留原始选项顺序，便于对照；但被抽进随机考场时仍要洗牌，
+    /* 官方样卷默认保留原始选项顺序，便于对照；但被抽进随机考场时仍要洗牌，
        否则背过样卷答案的考生可以直接套字母。 */
     if (!opts.all && /^(?:sample26-|r2-std-)/.test(q.id)) return q;
     const shuffleTypes = opts.all ? ['single', 'multiple', 'case'] : ['multiple'];

@@ -63,7 +63,7 @@ main:focus { outline: none; }
 .site-nav a:hover::after { background: var(--g100); }
 .site-nav a.active { color: var(--g800); font-weight: 600; }
 .site-nav a.active::after { background: var(--g700); }
-/* 「演示说明」是省级统测官方文件入口：用实心胶囊按钮与其余文字导航拉开层级，
+/* 「样卷材料」是省级统测官方文件入口：用实心胶囊按钮与其余文字导航拉开层级，
    既保证在「我的成绩」右侧一眼可见，又不改变导航整体的对齐基线。 */
 .site-nav a.nav-cta {
   gap: 6px;
@@ -145,7 +145,7 @@ button.header-account { font-family: inherit; cursor: pointer; }
   font-size: .72rem; letter-spacing: .2em; font-weight: 600; color: var(--g700);
 }
 .eyebrow::before { content: ""; width: 26px; height: 1px; background: var(--g700); }
-.hero h1 { margin: 0; font-size: clamp(1.72rem, min(8vw, 4.3vw + .9rem), 3.5rem); font-weight: 700; line-height: 1.12; letter-spacing: -.015em; }
+.hero h1 { margin: 0; font-size: clamp(2.5rem, 4.8vw, 3.7rem); font-weight: 700; line-height: 1.12; letter-spacing: -.015em; }
 .hero h1 em {
   display: block; margin-top: 18px; font-style: normal;
   font-family: var(--sans); font-size: .24em; font-weight: 600; letter-spacing: .3em; color: var(--g700);
@@ -167,7 +167,7 @@ button.header-account { font-family: inherit; cursor: pointer; }
 }
 .exam-card::before {
   content: ""; position: absolute; right: -52px; bottom: -72px; width: 220px; height: 220px;
-  background: url("../assets/logo-emblem.png") center/contain no-repeat; opacity: .10; pointer-events: none;
+  background: url("../assets/logo-line.png") center/contain no-repeat; opacity: .10; pointer-events: none;
 }
 .exam-card .eyebrow { display: block; margin-bottom: 14px; color: #8fb49a; }
 .exam-card .eyebrow::before { display: none; }
@@ -743,7 +743,7 @@ tbody tr:hover { background: #fcfdfb; }
 }
 .login-aside::before {
   content: ""; position: absolute; right: -60px; bottom: -80px; width: 260px; height: 260px;
-  background: url("../assets/logo-emblem.png") center/contain no-repeat; opacity: .12; pointer-events: none;
+  background: url("../assets/logo-line.png") center/contain no-repeat; opacity: .12; pointer-events: none;
 }
 .login-aside .brand { gap: 10px; }
 .login-aside .brand-emblem { height: 52px; width: 52px; }
@@ -982,7 +982,7 @@ footer.footer { margin-top: 24px; background: var(--g900); color: #a8bfa9; font-
   .header-accounts { gap: 4px; }
   .header-account { min-height: 42px; padding: 10px 8px; font-size: .75rem; line-height: 20px; }
   /* 六项导航在窄屏按等分栅格排布：文字项不再靠内边距撑宽，
-     「演示说明」胶囊按钮同步收窄并隐藏图标，保证六项全部落在首屏内 */
+     「样卷材料」胶囊按钮同步收窄并隐藏图标，保证六项全部落在首屏内 */
   .site-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; justify-content: stretch; }
   .site-nav a { padding-inline: 2px; font-size: .78rem; }
   .site-nav a.nav-cta { gap: 0; padding-inline: 0; }
@@ -1013,7 +1013,7 @@ footer.footer { margin-top: 24px; background: var(--g900); color: #a8bfa9; font-
   .footer-about { max-width: 46ch; }
 }
 @media (max-width: 379px) {
-  /* 第六项「演示说明」加入后，最窄屏按 6 列均分；图标让位给文字，避免胶囊按钮挤压换行 */
+  /* 第六项「样卷材料」加入后，最窄屏按 6 列均分；图标让位给文字，避免胶囊按钮挤压换行 */
   .site-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
   .site-nav a { padding-inline: 1px; font-size: .78rem; letter-spacing: 0; }
   .site-nav a.nav-cta { gap: 0; padding-inline: 0; }

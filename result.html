@@ -95,7 +95,7 @@
       const [records, mistakes] = await Promise.allSettled([api.getMyHistory(sid), api.getWrong(sid)]);
       const rows = records.status === 'fulfilled' ? [
         ...records.value.exams.map(h => ({ ...h, type: h.name, exam: true })),
-        ...records.value.mock.map(h => ({ ...h, type: h.paper_id === 'sample26' ? '2026 统测演示样卷' : '个人整卷模考' }))
+        ...records.value.mock.map(h => ({ ...h, type: h.paper_id === 'sample26' ? '2026 统测官方样卷' : '个人整卷模考' }))
       ].sort((a, b) => (b.locked_at || b.started_at || '').localeCompare(a.locked_at || a.started_at || '')) : [];
       get('history-body').innerHTML = rows.map(h => {
         /* 重新抽题后旧卷已由服务端标记为「已放弃」，不能再按“无分数 = 进行中”显示。 */

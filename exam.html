@@ -21,7 +21,7 @@
         const params = new URLSearchParams(location.search);
         if (params.get('mode') !== 'mock') return;
         const sample = params.get('paper') === 'sample26';
-        const label = sample ? '2026 统测演示样卷' : '个人整卷模考';
+        const label = sample ? '2026 统测官方样卷' : '个人整卷模考';
         document.documentElement.classList.add('boot-mock');
         document.title = label + ' · 人工智能素养测试平台';
         document.getElementById('exam-page-title').textContent = label;
@@ -148,7 +148,7 @@
       const mockMode = params.get('mode') === 'mock';
       const sampleMode = mockMode && params.get('paper') === 'sample26';
       const mockPaper = sampleMode ? 'sample26' : 'random';
-      const mockLabel = sampleMode ? '2026 统测演示样卷' : '个人整卷模考';
+      const mockLabel = sampleMode ? '2026 统测官方样卷' : '个人整卷模考';
       const needsLogin = api.useRemote && !api.currentUserId();
       const entryStatus = document.getElementById('entry-status');
       const classEntryStatus = document.getElementById('class-entry-status');
@@ -185,7 +185,7 @@
       document.getElementById('waiting-card').hidden = !mockMode;
       document.getElementById('session-list-card').hidden = mockMode;
       if (mockMode) {
-        if (sampleMode) document.querySelector('#waiting-card .status').textContent = '演示样卷';
+        if (sampleMode) document.querySelector('#waiting-card .status').textContent = '官方样卷';
         if (needsLogin) {
           const login = document.getElementById('mock-login');
           login.href = window.PlatformNav.loginHref();
@@ -210,7 +210,7 @@
 
       function showMockEntry(session) {
         mockInProgress = !!session;
-        enterButton.textContent = (mockInProgress ? '继续' : '开始') + (sampleMode ? '演示样卷' : '个人模考');
+        enterButton.textContent = (mockInProgress ? '继续' : '开始') + (sampleMode ? '官方样卷' : '个人模考');
         enterButton.hidden = false;
       }
 
