@@ -300,7 +300,7 @@
     header.innerHTML = `
       <a class="skip-link" href="#main-content">跳到正文</a>
       <header class="site-header"><div class="header-inner${inAdmin ? ' staff-header' : ''}">
-        <a class="brand" href="${prefix}index.html" aria-label="AI Literacy Lab 人工智能素养学习与测试平台首页">
+        <a class="brand" href="${prefix}index.html" aria-label="AI Literacy Lab 课程学习与测评平台首页">
           <img class="brand-emblem" src="${prefix}assets/logo-emblem.svg" alt="" width="66" height="66" />
           <img class="brand-word" src="${prefix}assets/logo-wordmark.svg" alt="AI Literacy Lab" />
         </a>${studentNav}
@@ -397,7 +397,7 @@
         <div class="footer-top">
           <div>
             <div class="footer-brand"><img src="${prefix}assets/logo-wordmark.svg" alt="AI Literacy Lab" /></div>
-            <p class="footer-about">AI Literacy Lab 人工智能素养学习与测试平台，用于本科生课程自主学习、自由练习，以及班级模拟考试。</p>
+            <p class="footer-about">AI Literacy Lab 课程学习与测评平台，支持自主学习、题库管理、班级考试与成绩分析。</p>
             <p class="footer-copy">© 2026 AI Literacy Lab${demo ? ' · 演示模式，数据仅供体验' : ''}</p>
           </div>
           <div>

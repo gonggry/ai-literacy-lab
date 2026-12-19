@@ -145,7 +145,7 @@ button.header-account { font-family: inherit; cursor: pointer; }
   font-size: .72rem; letter-spacing: .2em; font-weight: 600; color: var(--g700);
 }
 .eyebrow::before { content: ""; width: 26px; height: 1px; background: var(--g700); }
-.hero h1 { margin: 0; font-size: clamp(2.5rem, 4.8vw, 3.7rem); font-weight: 700; line-height: 1.12; letter-spacing: -.015em; }
+.hero h1 { margin: 0; font-size: clamp(1.72rem, min(8vw, 4.3vw + .9rem), 3.5rem); font-weight: 700; line-height: 1.12; letter-spacing: -.015em; }
 .hero h1 em {
   display: block; margin-top: 18px; font-style: normal;
   font-family: var(--sans); font-size: .24em; font-weight: 600; letter-spacing: .3em; color: var(--g700);
