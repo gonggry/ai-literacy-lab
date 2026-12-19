@@ -1,7 +1,10 @@
-/* Use locally installed fonts. */
+/* 自托管思源宋体/思源黑体子集：覆盖站内所用 1348 个字符，不依赖外部 CDN。
+   每个字体族在 src 中同时给出 local() 回退：网络受限、子集文件加载失败或
+   字符超出子集时，直接命中本机已安装的同类字体，避免标题宋体掉成黑体。 */
 @font-face {
   font-family: "Noto Serif SC Web";
-  src: local("Noto Serif SC"), local("Noto Serif CJK SC"),
+  src: url("../assets/fonts/noto-serif-sc-700.woff2") format("woff2"),
+       local("Noto Serif SC"), local("Noto Serif CJK SC"),
        local("Source Han Serif SC"), local("Source Han Serif CN"),
        local("Songti SC"), local("STSong"),
        local("SimSun"), local("NSimSun"), local("宋体"), local("思源宋体");
@@ -10,7 +13,8 @@
 }
 @font-face {
   font-family: "Noto Sans SC Web";
-  src: local("Noto Sans SC"), local("Noto Sans CJK SC"),
+  src: url("../assets/fonts/noto-sans-sc.woff2") format("woff2"),
+       local("Noto Sans SC"), local("Noto Sans CJK SC"),
        local("Source Han Sans SC"), local("Source Han Sans CN"),
        local("PingFang SC"), local("Microsoft YaHei"), local("微软雅黑"),
        local("Heiti SC"), local("黑体");

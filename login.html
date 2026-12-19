@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>学生登录 · AI Literacy Lab</title>
+  <title>学生登录 · 浙江师范大学</title>
   <link rel="stylesheet" href="css/site.css" />
 </head>
 <body>
@@ -11,18 +11,19 @@
   <main class="container login-page">
     <div class="login-layout">
       <aside class="login-aside">
-        <a class="brand" href="index.html" aria-label="AI Literacy Lab 人工智能素养学习与测试平台首页">
-          <img class="brand-emblem" src="assets/logo-emblem.svg" alt="" width="52" height="52" />
-          <img class="brand-word" src="assets/logo-wordmark.svg" alt="AI Literacy Lab" />
+        <a class="brand" href="index.html" aria-label="浙江师范大学人工智能素养学习与测试平台首页">
+          <img class="brand-emblem" src="assets/logo-emblem.png" alt="" width="52" height="52" />
+          <img class="brand-word" src="assets/logo-wordmark.png" alt="浙江师范大学" />
         </a>
         <div class="login-aside-body">
-          <h2>课程学习<br />与测评平台</h2>
+          <h2>人工智能素养<br />学习与测试平台</h2>
           <p>按模块自主学习、自由练习，参加班级模拟考试。学习记录与成绩在同一账号内保存。</p>
         </div>
-        <p class="aside-meta">AI Literacy Lab · 开源演示</p>
+        <p class="aside-meta">浙江师范大学 · 教务处 · 开源演示</p>
       </aside>
       <div class="login-form-side">
         <div class="page-head"><h1 id="login-title">学生登录</h1><p id="login-intro">使用账号和密码登录。</p></div>
+        <p class="muted" style="font-size:14px;margin:0 0 16px">开源演示仅使用本地账号，请勿输入校园账号或密码。</p>
         <form id="login-form">
           <label class="field"><span class="label" id="user-id-label">账号</span><input id="user-id" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
           <div class="field" id="password-field">
@@ -117,7 +118,7 @@
       });
       const hideAllPasswords = () => hidePasswords.forEach(hide => hide());
       window.addEventListener('pagehide', hideAllPasswords);
-      document.title = portalTitle + ' · 课程学习与测评平台';
+      document.title = portalTitle + ' · 人工智能素养测试平台';
       document.getElementById('login-title').textContent = portalTitle;
       document.getElementById('user-id-label').textContent = teacherPortal ? '教师或管理员账号' : '账号';
       const portalIntro = teacherPortal ? '使用教师或管理员账号及密码登录。' : '使用账号和密码登录。';

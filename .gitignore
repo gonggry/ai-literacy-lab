@@ -19,3 +19,11 @@ data/standard.js
 assets/sample/
 imports/
 exports/
+data/bootstrap.json
+data/.token-secret
+data/*.manifest.json
+.preview-data/
+.workbuddy/
+*.csv
+*.jsonl
+*.bak

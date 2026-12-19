@@ -1,1 +1,49 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>演示说明 · AI Literacy Lab</title><link rel="stylesheet" href="css/site.css"><main class="container" style="padding:10vh 5vw;max-width:760px"><a href="index.html">← 返回首页</a><h1>演示数据说明</h1><p>用虚构的图像标注任务演练答题。七个模块的配额、计时与判分流程均可体验。演示题用于测试操作，不代表实际考题或难度。</p><p>本版不提供课程原题、正式样卷、答案文件或下载入口。若要试用自己的材料，请从教师工作台进入题库管理，在本机导入。</p><a class="btn primary" href="practice.html">开始练习</a></main></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>演示说明 · 浙江师范大学</title>
+<link rel="stylesheet" href="css/site.css">
+<style>
+  .sample-actions { margin: 28px 0 52px; }
+  .sample-examples { margin-top: 0; }
+  .example { margin-top: 32px; border-top: 1px solid #ccd8d1; padding-top: 20px; line-height: 1.85; }
+  .example h3 { margin: 0 0 6px; }
+  .example small { color: #5b6b63; }
+  .example p { margin: 8px 0; }
+  .example details { margin-top: 12px; }
+</style>
+</head>
+<body>
+<main class="container" style="padding:10vh 5vw;max-width:760px">
+<a href="index.html">← 返回首页</a>
+<h1>演示数据说明</h1>
+<p>本示例保留浙江师范大学人工智能素养课程的七个模块和 26 个考点。整卷共 135 道题，其中 7 道来自公开样卷，其余 128 道为流程演示题。</p>
+<p>本版不提供整套样卷、教学题库或下载入口。若要试用自己的材料，请从教师工作台进入题库管理，在本机导入。</p>
+<p class="sample-actions"><a class="btn primary" href="practice.html">开始练习</a></p>
+<h2 class="sample-examples">试做七道公开样题</h2>
+<p>节选自 XZ〔2026〕1279 号附件 1 课程统测样卷。点开题目下方的解析可核对答案。原题库、账号和考试记录不在本仓库中。</p>
+<div id="examples"></div>
+</main>
+<script src="data/catalog.js"></script>
+<script src="data/demo.js"></script>
+<script>
+const container=document.querySelector('#examples');
+function line(parent,tag,text){
+  const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+}
+for(const q of window.APP_DATA.questions.filter(q=>q.id.startsWith('sample26-'))){
+  const section=document.createElement('section');
+  section.className='example';
+  line(section,'h3',window.APP_DATA.moduleById(q.moduleId).name);
+  line(section,'small',q.source+' · '+({single:'单选',multiple:'多选',judgment:'判断'})[q.type]);
+  line(section,'p',q.stem);
+  for(const o of q.options)line(section,'div',o.id+'. '+o.text);
+  const details=document.createElement('details');details.style.marginTop='12px';
+  line(details,'summary','查看答案与解析');line(details,'strong','参考答案　'+q.answer.join('、'));line(details,'p',q.correctWhy);
+  section.append(details);container.append(section);
+}
+</script>
+</body>
+</html>

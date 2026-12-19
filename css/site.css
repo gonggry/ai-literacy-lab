@@ -167,7 +167,7 @@ button.header-account { font-family: inherit; cursor: pointer; }
 }
 .exam-card::before {
   content: ""; position: absolute; right: -52px; bottom: -72px; width: 220px; height: 220px;
-  background: url("../assets/logo-emblem.svg") center/contain no-repeat; opacity: .10; pointer-events: none;
+  background: url("../assets/logo-emblem.png") center/contain no-repeat; opacity: .10; pointer-events: none;
 }
 .exam-card .eyebrow { display: block; margin-bottom: 14px; color: #8fb49a; }
 .exam-card .eyebrow::before { display: none; }
@@ -743,7 +743,7 @@ tbody tr:hover { background: #fcfdfb; }
 }
 .login-aside::before {
   content: ""; position: absolute; right: -60px; bottom: -80px; width: 260px; height: 260px;
-  background: url("../assets/logo-emblem.svg") center/contain no-repeat; opacity: .12; pointer-events: none;
+  background: url("../assets/logo-emblem.png") center/contain no-repeat; opacity: .12; pointer-events: none;
 }
 .login-aside .brand { gap: 10px; }
 .login-aside .brand-emblem { height: 52px; width: 52px; }

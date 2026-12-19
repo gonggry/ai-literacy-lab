@@ -200,7 +200,7 @@
   }
   window.PlatformNav = { loginHref, isStaff, setFeedback, confirmAction, dismissConfirmation };
 
-  /* 第六项「演示说明」是省级统测的官方文件入口，用实心按钮与其余文字导航区分，
+  /* 第六项「演示说明」介绍公开例题与演示材料，用实心按钮与其余文字导航区分，
      使学生在成绩页附近能一眼看到；其余五项保持原有文字链接样式。 */
   const links = [
     ['index.html', '首页', 'index'], ['learn.html', '学习模块', 'learn'],
@@ -300,9 +300,9 @@
     header.innerHTML = `
       <a class="skip-link" href="#main-content">跳到正文</a>
       <header class="site-header"><div class="header-inner${inAdmin ? ' staff-header' : ''}">
-        <a class="brand" href="${prefix}index.html" aria-label="AI Literacy Lab 课程学习与测评平台首页">
-          <img class="brand-emblem" src="${prefix}assets/logo-emblem.svg" alt="" width="66" height="66" />
-          <img class="brand-word" src="${prefix}assets/logo-wordmark.svg" alt="AI Literacy Lab" />
+        <a class="brand" href="${prefix}index.html" aria-label="浙江师范大学人工智能素养学习与测试平台首页">
+          <img class="brand-emblem" src="${prefix}assets/logo-emblem.png" alt="" width="66" height="66" />
+          <img class="brand-word" src="${prefix}assets/logo-wordmark.png" alt="浙江师范大学" />
         </a>${studentNav}
         <nav class="header-accounts" aria-label="账号">
           <div class="account-menu" id="header-menu" hidden>
@@ -396,9 +396,9 @@
       <footer class="footer"><div class="footer-inner">
         <div class="footer-top">
           <div>
-            <div class="footer-brand"><img src="${prefix}assets/logo-wordmark.svg" alt="AI Literacy Lab" /></div>
-            <p class="footer-about">AI Literacy Lab 课程学习与测评平台，支持自主学习、题库管理、班级考试与成绩分析。</p>
-            <p class="footer-copy">© 2026 AI Literacy Lab${demo ? ' · 演示模式，数据仅供体验' : ''}</p>
+            <div class="footer-brand"><img src="${prefix}assets/logo-wordmark.png" alt="浙江师范大学" /></div>
+            <p class="footer-about">浙江师范大学人工智能素养学习与测试平台，支持自主学习、自由练习、班级考试与成绩分析。</p>
+            <p class="footer-copy">浙江师范大学 · 课程开源示例${demo ? ' · 演示模式，数据仅供体验' : ''}</p>
           </div>
           <div>
             <h4>学习</h4>

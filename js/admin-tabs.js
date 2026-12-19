@@ -47,7 +47,7 @@
     if (head) {
       head.querySelector('h1').textContent = '系统管理';
       head.querySelector('p').textContent = '该页面仅超级管理员可用。';
-      document.title = '系统管理 · AI Literacy Lab';
+      document.title = '系统管理 · 浙江师范大学';
     }
     const notice = document.createElement('section');
     notice.className = 'card';
