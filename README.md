@@ -4,7 +4,7 @@
 
 [下载源码 ZIP](https://github.com/gonggry/ai-literacy-lab/archive/refs/heads/main.zip)　·　[快速开始](#start)　·　[反馈问题](https://github.com/gonggry/ai-literacy-lab/issues)　·　[作者的其他作品](https://gonggry.github.io/#work)
 
-![平台首页：课程学习与测评入口](docs/shots/01-home.jpg)
+![平台首页：课程学习与测评入口](docs/shots/home.jpg)
 
 ## 它能做什么
 
@@ -15,11 +15,11 @@
 - **班级考试与我的成绩**：参加教师发布的统一场次，限时作答、到点交卷；交卷后查看总分、模块得分率与逐题解析。
 - 标准卷：**135 题 / 150 分 / 120 分钟**，含单选、多选、判断与案例题（一组材料带 5 个子题）。
 
-![学习模块：按考点学习](docs/shots/02-modules.jpg)
+![学习模块：按考点学习](docs/shots/modules.jpg)
 
-![考点精讲：核心讲解、易错辨析与情境题](docs/shots/03-point.jpg)
+![考点精讲：核心讲解、易错辨析与情境题](docs/shots/point.jpg)
 
-![自由练习：专项练习、整卷模考、错题巩固与做题记录](docs/shots/04-practice.jpg)
+![自由练习：专项练习、整卷模考、错题巩固与做题记录](docs/shots/practice.jpg)
 
 ### 教师端：导题、组卷、场次、成绩
 
@@ -31,14 +31,14 @@
 | **账号使用情况** | 查看账号使用时长、最近活跃时间与答题次数 |
 | **试卷校验 / 学习内容 / 账号与安全 / 数据快照** | 教师与管理员维护试卷配额、学习内容、账号权限与备份 |
 
-![教师端：模考成绩与场次概况](docs/shots/06-teacher.jpg)
+![教师端：模考成绩与场次概况](docs/shots/teacher-results.jpg)
 
 ### 公开样题与演示卷
 
 - 示例卷共 **135 道题**：7 个模块各选一道**公开样题**（来自 XZ〔2026〕1279 号附件 1 课程统测样卷的第 1、7、34、44、50、64、75 题，保留选项、参考答案、解析与出处），可按模块试做；其余 **128 道**为独立编写的演示题（含 12 组案例），用于验证组卷、计时与评分流程。
 - 仓库不包含完整教学题库；需要用于自己的课程时，请导入有权使用的材料。
 
-![样卷材料：试做七道公开样题](docs/shots/05-sample.jpg)
+![样卷材料：试做七道公开样题](docs/shots/sample.jpg)
 
 <a id="start"></a>
 
